@@ -1,0 +1,39 @@
+{
+  "editor.rulers": [100],
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.formatOnSave": true,
+  "[astro]": {
+    "editor.defaultFormatter": "astro-build.astro-vscode"
+  },
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "files.eol": "\n",
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.astro": true,
+    "bun.lock": true
+  },
+  "files.exclude": {
+    "**/.DS_Store": true,
+    "**/.git": true,
+    "**/graft": true,
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.astro": true,
+    "**/*.tsbuildinfo": true,
+    ".claude/worktrees": true
+  },
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "bun.lock, tsconfig.json, astro.config.ts, vitest.config.ts, .oxlintrc.json, .oxfmtrc.json, .prettierrc.json",
+    "README.md": "LICENSE",
+    "AGENTS.md": "CLAUDE.md",
+    ".gitignore": ".ignore",
+    "*.ts": "${capture}.test.ts",
+    "*.sh": "${capture}.test.ts",
+    "favicon.ico": "favicon-*.png, apple-touch-icon.png, android-chrome-*.png"
+  },
+  "npm.packageManager": "bun"
+}

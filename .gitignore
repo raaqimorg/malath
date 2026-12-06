@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+.idea/
+.claude/*
+!.claude/skills/
+/graft/

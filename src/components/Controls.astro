@@ -1,0 +1,39 @@
+---
+import { formatMinutes, toArabicDigits } from '../lib/arabic';
+import { DEFAULT_MINUTES, DEFAULT_TIMING, MINUTE_OPTIONS, TIMING_INPUTS } from '../lib/patterns';
+---
+
+<form class="controls" data-controls>
+  <fieldset class="steps">
+    <legend class="visually-hidden">الثواني لكل خطوة</legend>
+    {TIMING_INPUTS.map((input) => (
+      <select class="value" name={input.field} aria-label={`ثواني ${input.name}`}>
+        {input.options.map((seconds) => (
+          <option value={seconds} selected={seconds === DEFAULT_TIMING[input.field]}>
+            {toArabicDigits(seconds)}
+          </option>
+        ))}
+      </select>
+    ))}
+  </fieldset>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <select class="value minutes" name="minutes" aria-label="المدة">
+    {MINUTE_OPTIONS.map((minutes) => (
+      <option value={minutes} selected={minutes === DEFAULT_MINUTES}>
+        {formatMinutes(minutes)}
+      </option>
+    ))}
+  </select>
+
+  <label class="sound" title="إرشاد صوتي">
+    <input type="checkbox" name="sound" />
+    <span class="visually-hidden">إرشاد صوتي</span>
+    <svg class="speaker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4 9h4l5-4v14l-5-4H4z"></path>
+      <path class="speaker-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path>
+      <path class="speaker-off" d="M17 9.5l5 5M22 9.5l-5 5"></path>
+    </svg>
+  </label>
+</form>

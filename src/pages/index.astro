@@ -1,0 +1,21 @@
+---
+import Controls from '../components/Controls.astro';
+import Stage from '../components/Stage.astro';
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="ملاذ" description="شكل هادئ يتنفس معك: اختر نمطا ومدة، ثم اتبعه شهيقا وزفيرا">
+  <main class="app">
+    <h1 class="visually-hidden">ملاذ</h1>
+    <Stage />
+    <Controls />
+    <p class="visually-hidden" aria-live="polite" data-announce></p>
+    <noscript>
+      <p class="noscript">يحتاج ملاذ إلى جافاسكربت ليضبط الوقت</p>
+    </noscript>
+  </main>
+</Page>
+
+<script>
+  import '../scripts/session';
+</script>

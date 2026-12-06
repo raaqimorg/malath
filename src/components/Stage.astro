@@ -1,0 +1,16 @@
+---
+import Readout from './Readout.astro';
+---
+
+<div class="stage" data-stage>
+  <button
+    class="stage-button"
+    type="button"
+    aria-pressed="false"
+    aria-label="ابدأ التنفس"
+    data-toggle
+  >
+    <span class="circle" aria-hidden="true"></span>
+    <Readout />
+  </button>
+</div>
