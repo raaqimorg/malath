@@ -1,9 +1,17 @@
 import { Effect, FiberHandle, Match, Option, Ref, type Scope, Stream } from 'effect';
 import { formatBreaths, formatMinutes, toArabicDigits } from '../lib/arabic';
-import { type Breath, EMPTY, type Fullness, matchMoment, momentAt } from '../lib/breath';
+import {
+  type Breath,
+  EMPTY,
+  FULL,
+  type Fullness,
+  matchMoment,
+  momentAt,
+  SETTLE_MS,
+} from '../lib/breath';
 import {
   ChooseMinutes,
-  ChooseSeconds,
+  ChooseBeats,
   ChooseSound,
   type Command,
   Finish,
@@ -22,10 +30,11 @@ import {
 } from '../lib/page';
 import {
   decodeTiming,
+  DEFAULT_IS_SOUND_ON,
   DEFAULT_MINUTES,
   DEFAULT_TIMING,
   findMinutes,
-  findSeconds,
+  findBeats,
   findTimingInput,
   type Minutes,
   type StepKind,
@@ -83,7 +92,7 @@ const showSettings = (settings: Settings): void => {
 
 const showResting = (announcement: Option.Option<string>): Effect.Effect<void> =>
   Effect.sync(() => {
-    setFullness(EMPTY);
+    setFullness(FULL);
     setText(wordLabels, REST_WORD);
     setText(countLabels, '');
     if (Option.isSome(announcement)) announcer.textContent = announcement.value;
@@ -92,7 +101,7 @@ const showResting = (announcement: Option.Option<string>): Effect.Effect<void> =
 const showDone = (breaths: number, minutes: Minutes): Effect.Effect<void> =>
   Effect.sync(() => {
     const summary = `${formatBreaths(breaths)} في ${formatMinutes(minutes)}`;
-    setFullness(EMPTY);
+    setFullness(FULL);
     setText(wordLabels, 'أحسنت');
     setText(countLabels, summary);
     announcer.textContent = `أحسنت، ${summary}`;
@@ -209,29 +218,90 @@ const hasChanged = (
     onSome: (breath) => read(breath) !== read(next),
   });
 
-const WORD_ENTRANCE: Keyframe[] = [
-  { opacity: 0, translate: '0 0.25rem' },
-  { opacity: 1, translate: '0 0' },
+const TEXT_OUT: Keyframe[] = [
+  { opacity: 1, filter: 'blur(0)' },
+  { opacity: 0, filter: 'blur(4px)' },
 ];
 
-const WORD_ENTRANCE_TIMING: KeyframeAnimationOptions = { duration: 350, easing: 'ease-out' };
+const TEXT_IN: Keyframe[] = [
+  { opacity: 0, filter: 'blur(4px)' },
+  { opacity: 1, filter: 'blur(0)' },
+];
+
+type Fade = { readonly outMs: number; readonly inMs: number };
+
+const STEP_FADE: Fade = { outMs: 300, inMs: 700 };
+
+const BEAT_FADE: Fade = { outMs: 150, inMs: 400 };
+
+const animateAll = (
+  labels: NodeListOf<HTMLElement>,
+  keyframes: Keyframe[],
+  timing: KeyframeAnimationOptions
+): Animation[] => Array.from(labels, (label) => label.animate(keyframes, timing));
+
+const cancelAll = (animations: ReadonlyArray<Animation>): Effect.Effect<void> =>
+  Effect.sync(() => {
+    for (const animation of animations) animation.cancel();
+  });
+
+const swapText = (
+  labels: NodeListOf<HTMLElement>,
+  text: string,
+  isTextShown: boolean,
+  fade: Fade
+): Effect.Effect<void> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() =>
+      isTextShown
+        ? animateAll(labels, TEXT_OUT, {
+            duration: fade.outMs,
+            easing: 'ease-in',
+            fill: 'forwards',
+          })
+        : []
+    ),
+    (animations) =>
+      Effect.gen(function* () {
+        if (isTextShown) yield* Effect.sleep(fade.outMs);
+        setText(labels, text);
+        animations.push(
+          ...animateAll(labels, TEXT_IN, {
+            duration: fade.inMs,
+            easing: 'ease-out',
+            fill: 'forwards',
+          })
+        );
+        yield* Effect.sleep(fade.inMs);
+      }),
+    cancelAll
+  );
 
 const showBreath = (
   page: Page,
   breath: Breath,
   previous: Option.Option<Breath>,
   isSoundOn: boolean
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     setFullness(breath.fullness);
-    if (hasChanged(previous, breath, (shown) => shown.stepIndex)) {
-      setText(wordLabels, STEP_WORDS[breath.kind]);
-      for (const label of wordLabels) label.animate(WORD_ENTRANCE, WORD_ENTRANCE_TIMING);
+    const isNewStep = hasChanged(previous, breath, (shown) => shown.stepIndex);
+    if (isNewStep) {
+      yield* Effect.forkScoped(
+        swapText(wordLabels, STEP_WORDS[breath.kind], Option.isSome(previous), STEP_FADE)
+      );
       announcer.textContent = STEP_ANNOUNCEMENTS[breath.kind];
       if (isSoundOn) yield* playKnock(page, breath.kind);
     }
-    if (hasChanged(previous, breath, (shown) => shown.secondsLeft)) {
-      setText(countLabels, toArabicDigits(breath.secondsLeft));
+    if (hasChanged(previous, breath, (shown) => shown.beatsLeft)) {
+      yield* Effect.forkScoped(
+        swapText(
+          countLabels,
+          toArabicDigits(breath.beatsLeft),
+          Option.isSome(previous),
+          isNewStep ? STEP_FADE : BEAT_FADE
+        )
+      );
     }
   });
 
@@ -240,7 +310,7 @@ const breathe = (
   session: Session,
   isSoundOn: boolean,
   previous: Option.Option<Breath>
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     const now = yield* nextFrame;
     if (!isCurrentSession(yield* Ref.get(page.state), session)) return;
@@ -253,9 +323,39 @@ const breathe = (
     });
   });
 
+const SETTLE: Keyframe[] = [{ '--fullness': FULL }, { '--fullness': EMPTY }];
+
+const SETTLE_TIMING: KeyframeAnimationOptions = {
+  duration: SETTLE_MS,
+  easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+};
+
+const settle: Effect.Effect<void> = Effect.acquireUseRelease(
+  Effect.sync(() => {
+    setFullness(EMPTY);
+    return [
+      stage.animate(SETTLE, SETTLE_TIMING),
+      ...animateAll(wordLabels, TEXT_OUT, {
+        duration: SETTLE_MS / 2,
+        easing: 'ease-out',
+        fill: 'forwards',
+      }),
+    ];
+  }),
+  () =>
+    Effect.andThen(
+      Effect.sleep(SETTLE_MS),
+      Effect.sync(() => {
+        setText(wordLabels, '');
+      })
+    ),
+  cancelAll
+);
+
 const runSession = (page: Page, session: Session, isSoundOn: boolean): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* holdWakeLock;
+    yield* settle;
     yield* breathe(page, session, isSoundOn, Option.none());
     yield* dispatch(page, Finish({ startedAt: session.startedAt }));
   }).pipe(Effect.scoped);
@@ -306,8 +406,8 @@ const choiceFor = (control: HTMLInputElement | HTMLSelectElement): Option.Option
     ),
     Match.orElse(() =>
       Option.flatMap(findTimingInput(control.name), (input) =>
-        Option.map(findSeconds(input, control.value), (seconds) =>
-          ChooseSeconds({ field: input.field, seconds })
+        Option.map(findBeats(input, control.value), (beats) =>
+          ChooseBeats({ field: input.field, beats })
         )
       )
     )
@@ -352,7 +452,10 @@ const loadSettings: Effect.Effect<Settings> = Effect.gen(function* () {
   return {
     timing: Option.getOrElse(Option.flatMap(savedTiming, decodeTiming), () => DEFAULT_TIMING),
     minutes: Option.getOrElse(Option.flatMap(savedMinutes, findMinutes), () => DEFAULT_MINUTES),
-    isSoundOn: Option.exists(savedSound, (sound) => sound === 'on'),
+    isSoundOn: Option.match(savedSound, {
+      onNone: () => DEFAULT_IS_SOUND_ON,
+      onSome: (sound) => sound === 'on',
+    }),
   };
 });
 

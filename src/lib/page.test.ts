@@ -1,10 +1,10 @@
 import { Option } from 'effect';
 import { describe, expect, it } from 'vitest';
-import { planSession } from './breath';
+import { planSession, SETTLE_MS } from './breath';
 import {
   type Command,
   ChooseMinutes,
-  ChooseSeconds,
+  ChooseBeats,
   ChooseSound,
   Done,
   Finish,
@@ -39,8 +39,8 @@ const sessionAt = (startedAt: number, from: Settings = settings): Session => ({
 const running = Running({ settings, session: sessionAt(100) });
 
 describe('transition', () => {
-  it('starts a session on a tap, from rest or from the end of a session', () => {
-    const session = sessionAt(100);
+  it('starts a session on a tap, from rest or from the end of a session, once the circle settles', () => {
+    const session = sessionAt(100 + SETTLE_MS);
     expect(transition(resting, Press({ control: 'stage', at: 100 }))).toEqual([
       Running({ settings, session }),
       [Start({ session, isSoundOn: false })],
@@ -66,7 +66,7 @@ describe('transition', () => {
 
   it('keeps the settings of a running session', () => {
     for (const event of [
-      ChooseSeconds({ field: 'exhale', seconds: 8 }),
+      ChooseBeats({ field: 'exhale', beats: 8 }),
       ChooseMinutes({ minutes: 5 }),
       ChooseSound({ isSoundOn: true }),
     ]) {
@@ -88,7 +88,7 @@ describe('transition', () => {
   });
 
   it('changes one step and keeps the others', () => {
-    const [next, commands] = transition(resting, ChooseSeconds({ field: 'holdIn', seconds: 2 }));
+    const [next, commands] = transition(resting, ChooseBeats({ field: 'holdIn', beats: 2 }));
     const timing = { ...DEFAULT_TIMING, holdIn: 2 };
     expect(next).toEqual(
       Resting({ settings: { ...settings, timing }, announcement: Option.none() })
@@ -124,7 +124,7 @@ describe('every sequence of six events', () => {
   const steps: readonly Step[] = [
     (_state, _latest, _older, at) => Press({ control: 'stage', at }),
     (_state, _latest, _older, at) => Press({ control: 'escape', at }),
-    () => ChooseSeconds({ field: 'exhale', seconds: 8 }),
+    () => ChooseBeats({ field: 'exhale', beats: 8 }),
     () => ChooseSound({ isSoundOn: true }),
     (_state, latest) => Finish({ startedAt: latest }),
     (_state, _latest, older) => Finish({ startedAt: older }),

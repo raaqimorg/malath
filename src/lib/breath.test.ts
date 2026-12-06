@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breathAt, Breathing, cycleMs, Finished, momentAt, planSession } from './breath';
+import { BEAT_MS, breathAt, Breathing, cycleMs, Finished, momentAt, planSession } from './breath';
 import { MAX_MINUTES, type Timing } from './patterns';
 
 const calm: Timing = { inhale: 4, holdIn: 0, exhale: 6, holdOut: 0 };
@@ -7,7 +7,7 @@ const box: Timing = { inhale: 4, holdIn: 4, exhale: 4, holdOut: 4 };
 const even: Timing = { inhale: 5, holdIn: 0, exhale: 5, holdOut: 0 };
 const TIMINGS: readonly Timing[] = [calm, box, even];
 
-const at = (seconds: number) => seconds * 1000;
+const at = (beats: number) => beats * BEAT_MS;
 
 describe('breathAt', () => {
   it('opens on an inhale from an empty shape', () => {
@@ -21,14 +21,14 @@ describe('breathAt', () => {
       stepIndex: 0,
       kind: 'inhale',
       fullness: 0,
-      secondsLeft: 4,
+      beatsLeft: 4,
     });
     expect(breathAt(calm, at(2)).fullness).toBeCloseTo(0.5);
     expect(breathAt(calm, at(4))).toEqual({
       stepIndex: 1,
       kind: 'exhale',
       fullness: 1,
-      secondsLeft: 6,
+      beatsLeft: 6,
     });
     expect(breathAt(calm, at(7)).fullness).toBeCloseTo(0.5);
   });
@@ -49,19 +49,19 @@ describe('breathAt', () => {
     expect(breathAt(even, at(10 * 1000 + 2))).toEqual(breathAt(even, at(2)));
   });
 
-  it('counts down the whole seconds left in the step', () => {
-    expect(breathAt(calm, at(0.1)).secondsLeft).toBe(4);
-    expect(breathAt(calm, at(1)).secondsLeft).toBe(3);
-    expect(breathAt(calm, at(3.9)).secondsLeft).toBe(1);
+  it('counts down the whole beats left in the step', () => {
+    expect(breathAt(calm, at(0.1)).beatsLeft).toBe(4);
+    expect(breathAt(calm, at(1)).beatsLeft).toBe(3);
+    expect(breathAt(calm, at(3.9)).beatsLeft).toBe(1);
   });
 });
 
 describe('planSession', () => {
   it('fits whole breaths into the minutes chosen', () => {
-    expect(planSession(calm, 1)).toEqual({ breaths: 6, endMs: 60_000 });
-    expect(planSession(even, 3)).toEqual({ breaths: 18, endMs: 180_000 });
-    expect(planSession(box, 1)).toEqual({ breaths: 4, endMs: 64_000 });
-    expect(planSession(box, 5)).toEqual({ breaths: 19, endMs: 304_000 });
+    expect(planSession(calm, 1)).toEqual({ breaths: 5, endMs: 55_000 });
+    expect(planSession(even, 3)).toEqual({ breaths: 16, endMs: 176_000 });
+    expect(planSession(box, 1)).toEqual({ breaths: 3, endMs: 52_800 });
+    expect(planSession(box, 5)).toEqual({ breaths: 17, endMs: 299_200 });
   });
 
   it('ends on an empty shape, after the last exhale or hold', () => {
@@ -99,20 +99,20 @@ describe('momentAt', () => {
 });
 
 describe('custom timing', () => {
-  it('skips a hold of zero seconds and keeps the steps in order', () => {
+  it('skips a hold of zero beats and keeps the steps in order', () => {
     const timing: Timing = { inhale: 3, holdIn: 2, exhale: 7, holdOut: 0 };
     expect(breathAt(timing, at(2.5))).toMatchObject({ kind: 'inhale', stepIndex: 0 });
     expect(breathAt(timing, at(3))).toMatchObject({ kind: 'hold', stepIndex: 1, fullness: 1 });
     expect(breathAt(timing, at(5))).toMatchObject({ kind: 'exhale', stepIndex: 2, fullness: 1 });
     expect(breathAt(timing, at(12))).toMatchObject({ kind: 'inhale', stepIndex: 0, fullness: 0 });
-    expect(cycleMs(timing)).toBe(12_000);
+    expect(cycleMs(timing)).toBe(13_200);
   });
 
   it('fits whole breaths into any length', () => {
     expect(planSession({ inhale: 3, holdIn: 2, exhale: 7, holdOut: 0 }, 2)).toEqual({
-      breaths: 10,
-      endMs: 120_000,
+      breaths: 9,
+      endMs: 118_800,
     });
-    expect(planSession({ inhale: 10, holdIn: 10, exhale: 10, holdOut: 10 }, 1).breaths).toBe(2);
+    expect(planSession({ inhale: 10, holdIn: 10, exhale: 10, holdOut: 10 }, 1).breaths).toBe(1);
   });
 });

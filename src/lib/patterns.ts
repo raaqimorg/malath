@@ -3,22 +3,22 @@ import { Array as Arr, type Option, Schema } from 'effect';
 export const StepKindSchema = Schema.Literals(['inhale', 'hold', 'exhale']);
 export type StepKind = typeof StepKindSchema.Type;
 
-export const MAX_SECONDS = 10;
+export const MAX_BEATS = 10;
 export const MAX_MINUTES = 10;
 
-export const BreathSecondsSchema = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: MAX_SECONDS })
+export const BreathBeatsSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_BEATS })
 );
 
-export const HoldSecondsSchema = Schema.Int.check(
-  Schema.isBetween({ minimum: 0, maximum: MAX_SECONDS })
+export const HoldBeatsSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: MAX_BEATS })
 );
 
 export const TimingSchema = Schema.Struct({
-  inhale: BreathSecondsSchema,
-  holdIn: HoldSecondsSchema,
-  exhale: BreathSecondsSchema,
-  holdOut: HoldSecondsSchema,
+  inhale: BreathBeatsSchema,
+  holdIn: HoldBeatsSchema,
+  exhale: BreathBeatsSchema,
+  holdOut: HoldBeatsSchema,
 });
 export type Timing = typeof TimingSchema.Type;
 export type TimingField = keyof Timing;
@@ -30,7 +30,7 @@ export type Minutes = typeof MinutesSchema.Type;
 
 export type Step = {
   readonly kind: StepKind;
-  readonly seconds: number;
+  readonly beats: number;
 };
 
 export type TimingInput = {
@@ -40,8 +40,8 @@ export type TimingInput = {
   readonly options: Arr.NonEmptyReadonlyArray<number>;
 };
 
-const BREATH_OPTIONS = Arr.range(1, MAX_SECONDS);
-const HOLD_OPTIONS = Arr.range(0, MAX_SECONDS);
+const BREATH_OPTIONS = Arr.range(1, MAX_BEATS);
+const HOLD_OPTIONS = Arr.range(0, MAX_BEATS);
 
 export const TIMING_INPUTS: Arr.NonEmptyReadonlyArray<TimingInput> = [
   { field: 'inhale', kind: 'inhale', name: 'الشهيق', options: BREATH_OPTIONS },
@@ -54,28 +54,30 @@ export const MINUTE_OPTIONS: Arr.NonEmptyReadonlyArray<Minutes> = Arr.range(1, M
 
 export const DEFAULT_TIMING: Timing = Schema.decodeSync(TimingSchema)({
   inhale: 4,
-  holdIn: 0,
-  exhale: 6,
+  holdIn: 7,
+  exhale: 8,
   holdOut: 0,
 });
 
-export const DEFAULT_MINUTES: Minutes = 5;
+export const DEFAULT_MINUTES: Minutes = 10;
+
+export const DEFAULT_IS_SOUND_ON = true;
 
 export const stepsOf = (timing: Timing): Arr.NonEmptyReadonlyArray<Step> => {
   const [first, ...rest] = TIMING_INPUTS;
   return [
-    { kind: first.kind, seconds: timing[first.field] },
+    { kind: first.kind, beats: timing[first.field] },
     ...rest
       .filter((input) => timing[input.field] > 0)
-      .map((input): Step => ({ kind: input.kind, seconds: timing[input.field] })),
+      .map((input): Step => ({ kind: input.kind, beats: timing[input.field] })),
   ];
 };
 
 export const findTimingInput = (field: unknown): Option.Option<TimingInput> =>
   Arr.findFirst(TIMING_INPUTS, (input) => input.field === field);
 
-export const findSeconds = (input: TimingInput, value: unknown): Option.Option<number> =>
-  Arr.findFirst(input.options, (seconds) => String(seconds) === value);
+export const findBeats = (input: TimingInput, value: unknown): Option.Option<number> =>
+  Arr.findFirst(input.options, (beats) => String(beats) === value);
 
 export const findMinutes = (value: unknown): Option.Option<Minutes> =>
   Arr.findFirst(MINUTE_OPTIONS, (minutes) => String(minutes) === value);

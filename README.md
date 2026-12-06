@@ -9,13 +9,13 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-Pick the seconds for each step and a length, tap the circle, and breathe with it until it says «أحسنت». Use it at [malath.raaqim.org](https://malath.raaqim.org). It has no accounts, no tracking, and no third-party requests.
+Pick the beats for each step and a length, tap the circle, and breathe with it until it says «أحسنت». Use it at [malath.raaqim.org](https://malath.raaqim.org). It has no accounts, no tracking, and no third-party requests.
 
 ## What it does
 
-- **Your own timing**, picked from one line of small dropdowns under the circle: 1 to 10 seconds to breathe in and out, 0 to 10 for each hold, where 0 skips the hold. It starts at in 4, out 6. On a phone the dropdowns open the system picker, not the keyboard.
+- **Your own timing**, picked from one line of small dropdowns under the circle, each named by its step: 1 to 10 beats to breathe in and out, 0 to 10 for each hold, where 0 skips the hold. A beat is 1.1 seconds, a little slower than a clock, so the count never feels rushed. It starts at in 4, hold 7, out 8, for 10 minutes, with sound on. On a phone the dropdowns open the system picker, not the keyboard.
 - **One to ten minutes**, five by default, rounded to whole breaths. The session ends with the number of breaths you took.
-- **One circle** that grows as you breathe in and shrinks as you breathe out.
+- **One circle** that grows as you breathe in and shrinks as you breathe out. It waits full, and settles to empty in one second when you start.
 - **A soft wood block**, off by default, that knocks high as you breathe in, low as you breathe out, and softly on a hold, so you can follow with your eyes closed.
 - **The circle always moves**, also when the device asks to reduce motion, because the motion is the guide.
 - **The screen stays awake** during a session, where the browser supports it.
@@ -24,9 +24,9 @@ Pick the seconds for each step and a length, tap the circle, and breathe with it
 
 ## How it works
 
-The code is TypeScript written in [Effect](https://effect.website). [`src/lib/patterns.ts`](src/lib/patterns.ts) defines the timing as a schema: breathing in and out last 1 to 10 whole seconds, a hold lasts 0 to 10, and a session lasts 1 to 10 minutes. The dropdowns offer exactly those values, and the script accepts only a value on the list.
+The code is TypeScript written in [Effect](https://effect.website). [`src/lib/patterns.ts`](src/lib/patterns.ts) defines the timing as a schema: breathing in and out last 1 to 10 whole beats, a hold lasts 0 to 10, and a session lasts 1 to 10 minutes. The dropdowns offer exactly those values, and the script accepts only a value on the list.
 
-[`src/lib/breath.ts`](src/lib/breath.ts) holds the timeline as pure functions. `planSession` turns minutes into whole breaths, and `breathAt` takes the timing and the time since the start and returns the step, how full the circle is, and the seconds left. `momentAt` wraps that in one of two states, `Breathing` or `Finished`.
+[`src/lib/breath.ts`](src/lib/breath.ts) holds the timeline as pure functions. `planSession` turns minutes into whole breaths, and `breathAt` takes the timing and the time since the start and returns the step, how full the circle is, and the beats left. `momentAt` wraps that in one of two states, `Breathing` or `Finished`.
 
 [`src/lib/page.ts`](src/lib/page.ts) is the page's state machine: the page is `Resting`, `Running`, or `Done`, and one pure function, `transition`, decides every change and the commands it needs. Its tests walk every sequence of six events and check that the page runs exactly when one session is live, and that a running session's settings never change.
 

@@ -1,5 +1,5 @@
 import { Data, Option } from 'effect';
-import { type BreathCount, planSession, type SessionPlan } from './breath';
+import { type BreathCount, planSession, type SessionPlan, SETTLE_MS } from './breath';
 import type { Minutes, Timing, TimingField } from './patterns';
 
 export type Settings = {
@@ -31,7 +31,7 @@ export const {
 
 export type PageEvent = Data.TaggedEnum<{
   Press: { readonly control: 'stage' | 'escape'; readonly at: number };
-  ChooseSeconds: { readonly field: TimingField; readonly seconds: number };
+  ChooseBeats: { readonly field: TimingField; readonly beats: number };
   ChooseMinutes: { readonly minutes: Minutes };
   ChooseSound: { readonly isSoundOn: boolean };
   Finish: { readonly startedAt: number };
@@ -39,7 +39,7 @@ export type PageEvent = Data.TaggedEnum<{
 
 export const {
   Press,
-  ChooseSeconds,
+  ChooseBeats,
   ChooseMinutes,
   ChooseSound,
   Finish,
@@ -79,7 +79,7 @@ export const settingsOf = (state: PageState): Settings =>
 
 const start = (settings: Settings, at: number): Transition => {
   const session: Session = {
-    startedAt: at,
+    startedAt: at + SETTLE_MS,
     timing: settings.timing,
     minutes: settings.minutes,
     plan: planSession(settings.timing, settings.minutes),
@@ -134,10 +134,10 @@ const finish = (state: PageState, startedAt: number): Transition =>
 export const transition = (state: PageState, event: PageEvent): Transition =>
   matchPageEvent(event, {
     Press: ({ control, at }) => press(state, control, at),
-    ChooseSeconds: ({ field, seconds }) =>
+    ChooseBeats: ({ field, beats }) =>
       choose(state, (settings) => ({
         ...settings,
-        timing: { ...settings.timing, [field]: seconds },
+        timing: { ...settings.timing, [field]: beats },
       })),
     ChooseMinutes: ({ minutes }) => choose(state, (settings) => ({ ...settings, minutes })),
     ChooseSound: ({ isSoundOn }) =>
