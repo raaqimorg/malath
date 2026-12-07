@@ -15,12 +15,13 @@ Pick the beats for each step and a length, tap the circle, and breathe with it u
 
 - **Your own timing**, picked from one line of small filled chips under the circle, each named by its step: 1 to 10 beats to breathe in and out, 0 to 10 for each hold, where 0 skips the hold. A beat is 1.1 seconds, a little slower than a clock, so the count never feels rushed. It starts at in 4, hold 7, out 8, for 10 minutes, with a soft ring. A chip opens a dark sheet from the bottom of the screen with each value as a round button, the same on iPhone, Android, and desktop, and never a keyboard. Each sheet has a title and an X button. Tap a value, the X, or outside the sheet, or drag it down, to close it.
 - **One to ten minutes**, ten by default, rounded to whole breaths. The session ends with the number of breaths you took.
-- **One circle**, a soft pink glow inside a thin ring, that grows as you breathe in and shrinks as you breathe out. It waits full, and settles to empty in one second when you start.
+- **One circle**, a soft pink glow inside a thin ring at the exact center of the screen, that grows as you breathe in and shrinks as you breathe out. It waits full, and settles to empty in one second when you start.
 - **Eight sounds to pick from**, so you can follow with your eyes closed: silence, a soft ring (the default), a small bell, a singing bowl that hums louder as you breathe in and fades as you breathe out, a handpan, a wood block, rising notes that climb with each beat in and fall with each beat out, and a tap on every beat. Each marks the in-breath, the out-breath, and a hold differently, and a hold sounds higher when you are full than when you are empty. The sound chip shows the chosen sound's icon with its name under it, and its sheet shows the sounds as two columns of buttons, an icon above each name. A pick plays the sound once, the sheet stays open so you can try several, and closing it stops the sound. On an iPhone the sound plays even with the silent switch on, because you chose it.
 - **The circle always moves**, also when the device asks to reduce motion, because the motion is the guide.
 - **The screen stays awake** during a session, where the browser supports it.
 - **Offline** once you open it, and you can add it to the home screen.
 - **Your choices stay on your device.** Nothing leaves the browser.
+- **Open source**: the line «ملاذ (قتهب)» at the top center leads to this repo on GitHub.
 
 ## How it works
 
