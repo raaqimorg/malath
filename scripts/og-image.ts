@@ -44,8 +44,14 @@ body {
 .circle {
   width: ${CIRCLE_PX}px;
   height: ${CIRCLE_PX}px;
-  border: 3px solid color-mix(in srgb, var(--pink) 50%, var(--ground));
+  border: 3px solid color-mix(in srgb, var(--pink) 55%, var(--ground));
   border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pink) 22%, transparent) 0%,
+    color-mix(in srgb, var(--pink) 6%, transparent) 72%
+  );
+  box-shadow: 0 0 120px color-mix(in srgb, var(--pink) 6%, transparent);
 }
 </style>
 </head>

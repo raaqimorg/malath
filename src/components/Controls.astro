@@ -14,30 +14,22 @@ import { STEP_WORDS } from '../lib/words';
   <fieldset class="steps">
     <legend class="visually-hidden">مدة كل خطوة</legend>
     {TIMING_INPUTS.map((input) => (
-      <label class="step">
-        <select class="value" name={input.field} aria-label={`مدة ${input.name}`}>
-          {input.options.map((beats) => (
-            <option value={beats} selected={beats === DEFAULT_TIMING[input.field]}>
-              {toArabicDigits(beats)}
-            </option>
-          ))}
-        </select>
+      <div class="step">
+        <button class="value" type="button" popovertarget={`sheet-${input.field}`}>
+          <span class="visually-hidden">مدة {input.name}</span>
+          <span data-chip={input.field}>{toArabicDigits(DEFAULT_TIMING[input.field])}</span>
+        </button>
         <span class="step-name" aria-hidden="true">
           {STEP_WORDS[input.kind]}
         </span>
-      </label>
+      </div>
     ))}
   </fieldset>
 
-  <span class="divider" aria-hidden="true"></span>
-
-  <select class="value minutes" name="minutes" aria-label="المدة">
-    {MINUTE_OPTIONS.map((minutes) => (
-      <option value={minutes} selected={minutes === DEFAULT_MINUTES}>
-        {formatMinutes(minutes)}
-      </option>
-    ))}
-  </select>
+  <button class="value minutes" type="button" popovertarget="sheet-minutes">
+    <span class="visually-hidden">المدة</span>
+    <span data-chip="minutes">{formatMinutes(DEFAULT_MINUTES)}</span>
+  </button>
 
   <label class="sound" title="إرشاد صوتي">
     <input type="checkbox" name="sound" checked={DEFAULT_IS_SOUND_ON} />
@@ -45,7 +37,69 @@ import { STEP_WORDS } from '../lib/words';
     <svg class="speaker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M4 9h4l5-4v14l-5-4H4z"></path>
       <path class="speaker-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path>
-      <path class="speaker-off" d="M17 9.5l5 5M22 9.5l-5 5"></path>
+      <path class="speaker-off" d="M3 4l18 16"></path>
     </svg>
   </label>
+
+  {TIMING_INPUTS.map((input) => (
+    <div class="sheet" id={`sheet-${input.field}`} popover="auto">
+      <div class="sheet-panel">
+        <div class="sheet-grabber" aria-hidden="true"></div>
+        <fieldset class="sheet-field">
+          <legend class="sheet-title">مدة {input.name}</legend>
+          <div class="options">
+            {input.options.map((beats) => (
+              <label class="option">
+                <input
+                  type="radio"
+                  name={input.field}
+                  value={beats}
+                  checked={beats === DEFAULT_TIMING[input.field]}
+                />
+                <span>{toArabicDigits(beats)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      <button
+        class="sheet-scrim"
+        type="button"
+        popovertarget={`sheet-${input.field}`}
+        popovertargetaction="hide"
+      >
+        <span class="visually-hidden">إغلاق</span>
+      </button>
+    </div>
+  ))}
+
+  <div class="sheet" id="sheet-minutes" popover="auto">
+    <div class="sheet-panel">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <fieldset class="sheet-field">
+        <legend class="sheet-title">المدة بالدقائق</legend>
+        <div class="options">
+          {MINUTE_OPTIONS.map((minutes) => (
+            <label class="option">
+              <input
+                type="radio"
+                name="minutes"
+                value={minutes}
+                checked={minutes === DEFAULT_MINUTES}
+              />
+              <span>{toArabicDigits(minutes)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+    <button
+      class="sheet-scrim"
+      type="button"
+      popovertarget="sheet-minutes"
+      popovertargetaction="hide"
+    >
+      <span class="visually-hidden">إغلاق</span>
+    </button>
+  </div>
 </form>
