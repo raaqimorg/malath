@@ -2,11 +2,22 @@
 import Controls from '../components/Controls.astro';
 import Stage from '../components/Stage.astro';
 import Page from '../layouts/Page.astro';
+
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'ملاذ',
+  url: new URL('/', Astro.site).href,
+};
 ---
 
-<Page title="ملاذ" description="شكل هادئ يتنفس معك: اختر نمطا ومدة، ثم اتبعه شهيقا وزفيرا">
+<Page
+  title="ملاذ: نظم نفسك واسترخ"
+  description="تنفس بهدوء، اختر مدة الشهيق والحبس والزفير، ثم اتبعها حتى تهدأ"
+>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(website)} />
   <main class="app">
-    <h1 class="visually-hidden">ملاذ</h1>
+    <h1 class="visually-hidden">ملاذ، تمرين تنفس موجه</h1>
     <Stage />
     <Controls />
     <p class="visually-hidden" aria-live="polite" data-announce></p>

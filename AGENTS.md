@@ -11,19 +11,20 @@ Malath (ملاذ) is a static Arabic page with a circle that breathes with you: 
 - Each file in `src/lib/` has its test beside it (`*.test.ts`).
 - `src/scripts/session.ts`: the client script. It loads the settings, then keeps the page's one `PageState` in a `Ref`. Every tap, key, and choice becomes an event for `transition`; the script draws the new state, with the form mirroring its settings and an open picker closing, and runs the commands. A running session is one fiber in a `FiberHandle`: it writes `--fullness` once a frame only while its session is the current one, its scope releases the screen wake lock, and it sends `Finish` when its time is up. Event listeners call `Effect.runFork`, which runs until its first wait inside the tap, so the browser still lets it start audio. It also listens for `touchstart` and makes no event from it, because iOS Safari shows a pressed style only on a page that listens for touches.
 - `src/components/`, `src/layouts/`, `src/styles/global.css`: the design, mobile first: one large circle, a soft pink glow inside a thin ring, and below it, within thumb reach and inside the safe areas, one quiet line of filled chips: the four beats as one joined group of numbers, each with its step's word under it, then the minutes, and the sound, each 48px tall, and narrower on small phones so the line never overflows, on a near-black palette with a soft dusty pink and a faint grain overlay across the whole screen. Each value chip is a button that opens its picker, a bottom sheet built on the native `popover` API, so iPhone, Android, and desktop show the same dark sheet and a phone never shows a keyboard. The sheet slides up over a dimmed page and holds a short title and the values as round targets, real radio inputs in a `fieldset`, with the current value filled pink. The popover covers the whole screen, and a close button fills the dimmed part behind the panel, so a tap outside the panel closes the sheet and never reaches the circle. Escape closes it too. A grabber, 36 by 5px, sits at the top of the panel on touch screens, and dragging the panel down more than 80px closes the sheet, while a shorter drag springs it back; the script swallows the click that follows a drag, because Safari sends it to the close button behind the panel. The panel keeps 16px at the sides, 16px under the grabber and the title, 8px between values, and at the bottom the larger of 32px and the home indicator's safe area plus 16px. The circle, each chip, and each value show a pressed style the moment a finger lands, a hover style only where the pointer can hover, and a pink focus ring only for the keyboard. The controls stay hidden until the script draws the saved settings, so they never jump on load. The circle moves even when the device asks to reduce motion, because the motion is the guide.
-- `src/pages/`: `index.astro` for the app and `404.astro`: one quiet line and a circle that leads home.
+- `src/pages/`: `index.astro` for the app, titled ملاذ: نظم نفسك واسترخ, with a hidden heading that names it a guided breathing exercise, with `WebSite` structured data that names the site ملاذ, and `404.astro`: one quiet line and a circle that leads home, kept out of search with `noindex` and no canonical. The layout, `src/layouts/Page.astro`, takes `isIndexable` and a `head` slot.
 - `public/`: the icons, the Open Graph image, the manifest, and `robots.txt`.
 - `astro.config.ts`: the site's address and the service worker's list of kept files.
 - `src/service-worker.test.ts`: builds the site and checks the generated `sw.js`: what it keeps, that each file has a revision, and that it drops old caches.
-- `scripts/og-image.ts`: draws `public/og-image.png`, the Open Graph image, from HTML in a headless browser: the app's resting circle on its background, with no text.
+- `scripts/og-image.ts`: draws `public/og-image.png`, the Open Graph image: the app's resting circle on its background, with no text. `scripts/maskable-icon.ts`: draws `public/maskable-icon-512x512.png`, the manifest's maskable icon for Android: the pink ring on the near-black background, inside the central 80% that every Android mask keeps. Both draw HTML in a headless browser through `scripts/screenshot.ts`.
 
 ## Commands
 
 ```bash
-bun install      # also turns on the git hooks
-bun run dev      # the local site
-bun run ci       # the full gate: format, lint, types, tests, build
-bun run og-image # redraw the Open Graph image
+bun install           # also turns on the git hooks
+bun run dev           # the local site
+bun run ci            # the full gate: format, lint, types, tests, build
+bun run og-image      # redraw the Open Graph image
+bun run maskable-icon # redraw the maskable icon
 ```
 
 ## Hard rules
@@ -35,7 +36,7 @@ bun run og-image # redraw the Open Graph image
 - No tashkeel anywhere: no Arabic diacritics in code, content, docs, or images.
 - No period at the end of any text the site shows, announces, or describes: page copy, labels, meta tags, and the manifest. Where two sentences meet, use a comma.
 - Never write a service worker by hand. Change the Workbox options in `astro.config.ts`, and keep `src/service-worker.test.ts` passing.
-- Never edit `public/og-image.png` by hand. Change `scripts/og-image.ts`, and run `bun run og-image`.
+- Never edit `public/og-image.png` or `public/maskable-icon-512x512.png` by hand. Change `scripts/og-image.ts` or `scripts/maskable-icon.ts`, and run `bun run og-image` or `bun run maskable-icon`.
 
 ## Keep it boring
 

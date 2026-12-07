@@ -21,6 +21,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "og-image": "bun scripts/og-image.ts",
+    "maskable-icon": "bun scripts/maskable-icon.ts",
     "check": "astro check",
     "lint": "astro sync && oxlint --type-aware --deny-warnings",
     "format": "oxfmt && prettier --write \"src/**/*.astro\"",
