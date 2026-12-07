@@ -8,25 +8,30 @@
   --ground: #0c0a0b;
   --backdrop: radial-gradient(120% 80% at 50% 40%, #151113 0%, #0a0809 70%);
   --surface: #171214;
-  --surface-strong: #221b1e;
-  --wash: rgb(255 255 255 / 0.05);
   --text: #e6dadf;
   --soft: #b8a8b0;
   --muted: #8e7c85;
   --pink: #dba3bd;
-  --ring: color-mix(in srgb, var(--pink) 50%, var(--ground));
-  --size: min(90vw, 64svh, 34rem);
+  --ring: color-mix(in srgb, var(--pink) 55%, var(--ground));
+  --glow: color-mix(in srgb, var(--pink) 22%, transparent);
+  --glow-soft: color-mix(in srgb, var(--pink) 6%, transparent);
+  --chip: rgb(255 255 255 / 0.06);
+  --chip-pressed: rgb(255 255 255 / 0.14);
+  --size: min(84vw, 58svh, 30rem);
   --font: "Playpen Sans Arabic Variable", system-ui, sans-serif;
   --text-caption: 0.8125rem;
-  --text-subhead: 0.9375rem;
   --text-body: 1.0625rem;
   --text-title-3: 1.25rem;
   --text-title-1: 1.75rem;
+  --text-large-title: 2.125rem;
   --weight-regular: 400;
+  --weight-medium: 500;
   --leading-tight: 1.3;
   --leading-body: 1.5;
   --settle: 600ms cubic-bezier(0.4, 0, 0.2, 1);
   --fade: 400ms ease;
+  --press: 120ms ease-out;
+  --sheet: 240ms ease-out;
 
   color-scheme: dark;
   background: var(--ground);
@@ -57,7 +62,7 @@ body::before {
   pointer-events: none;
   content: "";
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.12;
+  opacity: 0.06;
   mix-blend-mode: screen;
 }
 
@@ -81,7 +86,9 @@ body::before {
   justify-items: center;
   align-items: center;
   gap: 1.5rem;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .stage {
@@ -101,12 +108,13 @@ body::before {
   background: none;
   cursor: pointer;
   appearance: none;
-  transition: transform 150ms ease;
+  transition: transform var(--press);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .stage-button:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .stage-button:focus-visible {
@@ -117,20 +125,22 @@ body::before {
 .circle {
   position: absolute;
   inset: 0;
-  border: 2px solid var(--ring);
+  border: 1.5px solid var(--ring);
   border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, var(--glow-soft) 72%);
+  box-shadow: 0 0 5rem var(--glow-soft);
   transform: scale(calc(0.6 + 0.4 * var(--fullness)));
   will-change: transform;
 }
 
-html:not([data-state="running"]) .stage-button:hover .circle {
+.stage-button:active .circle {
   border-color: var(--pink);
 }
 
 html:not([data-state="running"]) .circle {
   transition:
     transform var(--settle),
-    border-color 200ms ease;
+    border-color var(--press);
 }
 
 .readout {
@@ -146,16 +156,16 @@ html:not([data-state="running"]) .circle {
 }
 
 .readout-word {
-  font-size: var(--text-title-1);
+  font-size: var(--text-large-title);
   line-height: var(--leading-tight);
   color: var(--pink);
 }
 
 .readout-count {
-  font-size: var(--text-body);
+  font-size: var(--text-title-3);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  color: var(--soft);
+  color: var(--text);
 }
 
 .readout-count:empty {
@@ -164,10 +174,10 @@ html:not([data-state="running"]) .circle {
 
 .controls {
   display: flex;
-  padding-block-end: 1.25rem;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 0.25rem;
+  gap: 0.375rem;
+  will-change: opacity;
   transition:
     opacity var(--fade),
     visibility 0s;
@@ -184,82 +194,94 @@ html[data-state="running"] .controls {
 
 .steps {
   display: flex;
-  gap: 0.25rem;
+  gap: 1px;
   margin: 0;
+  margin-inline-end: 0.625rem;
   padding: 0;
   border: 0;
 }
 
 .step {
-  position: relative;
   display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+}
+
+.step .value {
+  border-radius: 0.25rem;
+}
+
+.step:first-of-type .value {
+  border-start-start-radius: 0.875rem;
+  border-end-start-radius: 0.875rem;
+}
+
+.step:last-of-type .value {
+  border-start-end-radius: 0.875rem;
+  border-end-end-radius: 0.875rem;
 }
 
 .step-name {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% + 0.25rem);
   font-size: var(--text-caption);
-  line-height: 1;
-  text-align: center;
+  line-height: 1.2;
   color: var(--muted);
   pointer-events: none;
 }
 
-.step:has(.value:hover, .value:focus-visible) .step-name {
-  color: var(--soft);
-}
-
 .value {
-  min-width: 2.75rem;
+  min-width: min(3rem, 12.5vw);
   height: 3rem;
-  padding: 0 0.5rem;
+  padding: 0 0.75rem;
   border: 0;
-  border-radius: 0.75rem;
-  color: var(--soft);
-  background: transparent;
-  font: var(--weight-regular) var(--text-title-3) var(--font);
+  border-radius: 0.875rem;
+  color: var(--text);
+  background: var(--chip);
+  font: var(--weight-medium) var(--text-title-3) var(--font);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  text-align-last: center;
   cursor: pointer;
-  appearance: none;
+  transition:
+    background-color var(--press),
+    transform var(--press);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-.value:hover,
-.value:active {
-  color: var(--pink);
-  background: var(--wash);
+.value:active,
+.sound:active,
+.option:active {
+  background: var(--chip-pressed);
+  transform: scale(0.94);
 }
 
-.value:focus-visible {
-  outline: none;
-  color: var(--pink);
-}
-
-.divider {
-  width: 1px;
-  height: 1.25rem;
-  margin-inline: 0.5rem;
-  background: var(--surface-strong);
+.value:focus-visible,
+.sound:has(:focus-visible),
+.option:has(:focus-visible) {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
 }
 
 .minutes {
   flex-shrink: 0;
-  color: var(--muted);
   font-size: var(--text-body);
 }
 
 .sound {
   position: relative;
   display: grid;
-  width: 3rem;
+  width: min(3rem, 12.5vw);
   height: 3rem;
+  flex-shrink: 0;
+  border-radius: 0.875rem;
   place-items: center;
   color: var(--muted);
+  background: var(--chip);
   cursor: pointer;
+  transition:
+    background-color var(--press),
+    transform var(--press);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .sound input {
@@ -268,34 +290,21 @@ html[data-state="running"] .controls {
   width: 100%;
   height: 100%;
   margin: 0;
-  border-radius: 50%;
+  border-radius: inherit;
   background: transparent;
   cursor: pointer;
   appearance: none;
-}
-
-.sound input:hover,
-.sound input:active {
-  background: var(--wash);
-}
-
-.sound input:focus-visible {
-  outline: 2px solid var(--pink);
-  outline-offset: 2px;
-}
-
-.sound:hover {
-  color: var(--soft);
+  outline: none;
 }
 
 .sound:has(:checked) {
-  color: var(--soft);
+  color: var(--pink);
 }
 
 .speaker {
   position: relative;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.5;
@@ -312,6 +321,171 @@ html[data-state="running"] .controls {
 
 .sound:has(:checked) .speaker-on {
   display: inline;
+}
+
+@media (hover: hover) {
+  html:not([data-state="running"]) .stage-button:hover .circle,
+  .not-found-ring:hover {
+    border-color: var(--pink);
+  }
+
+  .value:hover,
+  .sound:hover,
+  .option:not(:has(:checked)):hover {
+    background: var(--chip-pressed);
+  }
+}
+
+.sheet {
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition:
+    opacity var(--sheet),
+    overlay var(--sheet) allow-discrete,
+    display var(--sheet) allow-discrete;
+}
+
+.sheet:popover-open {
+  opacity: 1;
+}
+
+@starting-style {
+  .sheet:popover-open {
+    opacity: 0;
+  }
+}
+
+.sheet-panel {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 0 max(1rem, env(safe-area-inset-right))
+    max(2rem, calc(env(safe-area-inset-bottom) + 1rem)) max(1rem, env(safe-area-inset-left));
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--surface);
+  translate: 0 100%;
+  transition: translate var(--sheet);
+  touch-action: none;
+}
+
+.sheet-panel[data-dragging] {
+  transition: none;
+}
+
+.sheet-grabber {
+  width: 36px;
+  height: 5px;
+  margin: 5px auto 1rem;
+  border-radius: 2.5px;
+  background: rgb(235 235 245 / 0.3);
+}
+
+@media (pointer: fine) {
+  .sheet-grabber {
+    visibility: hidden;
+  }
+}
+
+.sheet:popover-open .sheet-panel {
+  translate: none;
+}
+
+@starting-style {
+  .sheet:popover-open .sheet-panel {
+    translate: 0 100%;
+  }
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-scrim:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: -2px;
+}
+
+.sheet-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sheet-title {
+  width: 100%;
+  margin-block-end: 1rem;
+  padding: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-tight);
+  text-align: center;
+  color: var(--soft);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 3.5rem));
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.option {
+  position: relative;
+  display: grid;
+  min-height: 3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  place-items: center;
+  color: var(--text);
+  background: var(--chip);
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--press),
+    transform var(--press);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
+  cursor: pointer;
+  appearance: none;
+  outline: none;
+}
+
+.option span {
+  position: relative;
+  pointer-events: none;
+}
+
+.option:has(:checked) {
+  color: var(--ground);
+  background: var(--pink);
 }
 
 .noscript {
@@ -342,25 +516,24 @@ html[data-state="running"] .controls {
   display: grid;
   width: min(60vw, 14rem);
   aspect-ratio: 1;
-  border: 2px solid var(--ring);
+  border: 1.5px solid var(--ring);
   border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, var(--glow-soft) 72%);
+  box-shadow: 0 0 5rem var(--glow-soft);
   place-items: center;
   font-size: var(--text-title-1);
   line-height: var(--leading-tight);
   color: var(--pink);
   text-decoration: none;
   transition:
-    border-color 200ms ease,
-    transform 150ms ease;
+    border-color var(--press),
+    transform var(--press);
   -webkit-tap-highlight-color: transparent;
 }
 
-.not-found-ring:hover {
-  border-color: var(--pink);
-}
-
 .not-found-ring:active {
-  transform: scale(0.97);
+  border-color: var(--pink);
+  transform: scale(0.96);
 }
 
 .not-found-ring:focus-visible {
@@ -370,24 +543,22 @@ html[data-state="running"] .controls {
 
 @media (max-width: 23.5rem) {
   .controls {
-    gap: 0.125rem;
+    gap: 0.25rem;
   }
 
   .steps {
-    gap: 0;
+    margin-inline-end: 0.375rem;
   }
 
   .value {
-    min-width: 2.5rem;
-    padding-inline: 0.25rem;
+    padding-inline: 0.5rem;
   }
+}
 
-  .divider {
-    margin-inline: 0.25rem;
-  }
-
-  .sound {
-    width: 2.75rem;
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel,
+  .sheet:popover-open .sheet-panel {
+    translate: none;
   }
 }
 
@@ -395,7 +566,8 @@ html[data-state="running"] .controls {
   :root {
     --muted: #bfaeb6;
     --soft: #ecdfe5;
-    --surface-strong: #4a3a42;
+    --chip: rgb(255 255 255 / 0.12);
+    --chip-pressed: rgb(255 255 255 / 0.24);
     --ring: var(--pink);
   }
 }
@@ -406,11 +578,17 @@ html[data-state="running"] .controls {
     border: 2px solid CanvasText;
   }
 
-  .sound:has(:checked) {
+  .sound:has(:checked),
+  .option:has(:checked) {
     outline: 2px solid Highlight;
   }
 
-  .value:focus-visible {
+  .value:focus-visible,
+  .option:has(:focus-visible) {
     outline: 2px solid Highlight;
+  }
+
+  .sheet-panel {
+    border: 2px solid CanvasText;
   }
 }

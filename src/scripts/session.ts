@@ -77,17 +77,25 @@ const setFullness = (value: Fullness): void => {
   stage.style.setProperty('--fullness', value.toFixed(4));
 };
 
-const pick = (name: string, value: number): void => {
-  const picker = controlsForm.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
-  if (picker === null) return;
-  picker.value = String(value);
+const pick = (name: string, value: number, text: string): void => {
+  const option = controlsForm.querySelector<HTMLInputElement>(
+    `input[name="${name}"][value="${value}"]`
+  );
+  if (option !== null) option.checked = true;
+  const chip = controlsForm.querySelector<HTMLElement>(`[data-chip="${name}"]`);
+  if (chip !== null) chip.textContent = text;
 };
 
 const showSettings = (settings: Settings): void => {
-  for (const { field } of TIMING_INPUTS) pick(field, settings.timing[field]);
-  pick('minutes', settings.minutes);
+  for (const { field } of TIMING_INPUTS) {
+    pick(field, settings.timing[field], toArabicDigits(settings.timing[field]));
+  }
+  pick('minutes', settings.minutes, formatMinutes(settings.minutes));
   const soundInput = controlsForm.querySelector<HTMLInputElement>('input[name="sound"]');
   if (soundInput !== null) soundInput.checked = settings.isSoundOn;
+  for (const sheet of controlsForm.querySelectorAll<HTMLElement>(':popover-open')) {
+    sheet.hidePopover();
+  }
 };
 
 const showResting = (announcement: Option.Option<string>): Effect.Effect<void> =>
@@ -232,7 +240,7 @@ type Fade = { readonly outMs: number; readonly inMs: number };
 
 const STEP_FADE: Fade = { outMs: 300, inMs: 700 };
 
-const BEAT_FADE: Fade = { outMs: 150, inMs: 400 };
+const BEAT_FADE: Fade = { outMs: 120, inMs: 240 };
 
 const animateAll = (
   labels: NodeListOf<HTMLElement>,
@@ -330,16 +338,19 @@ const SETTLE_TIMING: KeyframeAnimationOptions = {
   easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
 };
 
+const SETTLE_TEXT_TIMING: KeyframeAnimationOptions = {
+  duration: SETTLE_MS / 2,
+  easing: 'ease-out',
+  fill: 'forwards',
+};
+
 const settle: Effect.Effect<void> = Effect.acquireUseRelease(
   Effect.sync(() => {
     setFullness(EMPTY);
     return [
       stage.animate(SETTLE, SETTLE_TIMING),
-      ...animateAll(wordLabels, TEXT_OUT, {
-        duration: SETTLE_MS / 2,
-        easing: 'ease-out',
-        fill: 'forwards',
-      }),
+      ...animateAll(wordLabels, TEXT_OUT, SETTLE_TEXT_TIMING),
+      ...animateAll(countLabels, TEXT_OUT, SETTLE_TEXT_TIMING),
     ];
   }),
   () =>
@@ -347,6 +358,7 @@ const settle: Effect.Effect<void> = Effect.acquireUseRelease(
       Effect.sleep(SETTLE_MS),
       Effect.sync(() => {
         setText(wordLabels, '');
+        setText(countLabels, '');
       })
     ),
   cancelAll
@@ -394,13 +406,9 @@ function dispatch(page: Page, event: PageEvent): Effect.Effect<void> {
   });
 }
 
-const choiceFor = (control: HTMLInputElement | HTMLSelectElement): Option.Option<PageEvent> =>
+const choiceFor = (control: HTMLInputElement): Option.Option<PageEvent> =>
   Match.value(control.name).pipe(
-    Match.when('sound', () =>
-      control instanceof HTMLInputElement
-        ? Option.some(ChooseSound({ isSoundOn: control.checked }))
-        : Option.none()
-    ),
+    Match.when('sound', () => Option.some(ChooseSound({ isSoundOn: control.checked }))),
     Match.when('minutes', () =>
       Option.map(findMinutes(control.value), (minutes) => ChooseMinutes({ minutes }))
     ),
@@ -414,6 +422,7 @@ const choiceFor = (control: HTMLInputElement | HTMLSelectElement): Option.Option
   );
 
 const eventFor = (event: Event): Option.Option<PageEvent> => {
+  if (event.type === 'touchstart') return Option.none();
   if (event.type === 'click')
     return Option.some(Press({ control: 'stage', at: performance.now() }));
   if (event instanceof KeyboardEvent) {
@@ -421,15 +430,13 @@ const eventFor = (event: Event): Option.Option<PageEvent> => {
       ? Option.some(Press({ control: 'escape', at: performance.now() }))
       : Option.none();
   }
-  return event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
-    ? choiceFor(event.target)
-    : Option.none();
+  return event.target instanceof HTMLInputElement ? choiceFor(event.target) : Option.none();
 };
 
 const listen = (
   page: Page,
   target: EventTarget,
-  type: 'click' | 'change' | 'keydown'
+  type: 'click' | 'change' | 'keydown' | 'touchstart'
 ): Effect.Effect<void, never, Scope.Scope> => {
   const listener = (event: Event): void => {
     Option.map(eventFor(event), (pageEvent) => Effect.runFork(dispatch(page, pageEvent)));
@@ -441,6 +448,61 @@ const listen = (
     () =>
       Effect.sync(() => {
         target.removeEventListener(type, listener);
+      })
+  );
+};
+
+const DISMISS_DRAG_PX = 80;
+const TAP_SLOP_PX = 4;
+
+const dragToClose = (panel: HTMLElement): Effect.Effect<void, never, Scope.Scope> => {
+  const sheet = panel.parentElement ?? panel;
+  let start: Option.Option<number> = Option.none();
+  let travel = 0;
+  let wasDragged = false;
+  const onDown = (event: PointerEvent): void => {
+    wasDragged = false;
+    if (event.target instanceof Element && event.target.closest('.option') !== null) return;
+    start = Option.some(event.clientY);
+    travel = 0;
+    panel.setPointerCapture(event.pointerId);
+    panel.toggleAttribute('data-dragging', true);
+  };
+  const onMove = (event: PointerEvent): void => {
+    Option.map(start, (startY) => {
+      travel = event.clientY - startY;
+      panel.style.setProperty('translate', `0 ${Math.max(0, travel)}px`);
+    });
+  };
+  const onUp = (): void => {
+    if (Option.isNone(start)) return;
+    start = Option.none();
+    wasDragged = Math.abs(travel) > TAP_SLOP_PX;
+    panel.toggleAttribute('data-dragging', false);
+    panel.style.removeProperty('translate');
+    if (travel > DISMISS_DRAG_PX) sheet.hidePopover();
+  };
+  const onClick = (event: MouseEvent): void => {
+    if (!wasDragged) return;
+    wasDragged = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const panelListeners = [
+    ['pointerdown', onDown],
+    ['pointermove', onMove],
+    ['pointerup', onUp],
+    ['pointercancel', onUp],
+  ] as const;
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      for (const [type, listener] of panelListeners) panel.addEventListener(type, listener);
+      sheet.addEventListener('click', onClick, true);
+    }),
+    () =>
+      Effect.sync(() => {
+        for (const [type, listener] of panelListeners) panel.removeEventListener(type, listener);
+        sheet.removeEventListener('click', onClick, true);
       })
   );
 };
@@ -471,6 +533,10 @@ const main: Effect.Effect<never, never, Scope.Scope> = Effect.gen(function* () {
   yield* listen(page, toggleButton, 'click');
   yield* listen(page, controlsForm, 'change');
   yield* listen(page, document, 'keydown');
+  yield* listen(page, document, 'touchstart');
+  for (const panel of controlsForm.querySelectorAll<HTMLElement>('.sheet-panel')) {
+    yield* dragToClose(panel);
+  }
 
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     yield* Effect.ignore(Effect.tryPromise(() => navigator.serviceWorker.register('/sw.js')));

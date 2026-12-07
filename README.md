@@ -13,10 +13,10 @@ Pick the beats for each step and a length, tap the circle, and breathe with it u
 
 ## What it does
 
-- **Your own timing**, picked from one line of small dropdowns under the circle, each named by its step: 1 to 10 beats to breathe in and out, 0 to 10 for each hold, where 0 skips the hold. A beat is 1.1 seconds, a little slower than a clock, so the count never feels rushed. It starts at in 4, hold 7, out 8, for 10 minutes, with sound on. On a phone the dropdowns open the system picker, not the keyboard.
-- **One to ten minutes**, five by default, rounded to whole breaths. The session ends with the number of breaths you took.
-- **One circle** that grows as you breathe in and shrinks as you breathe out. It waits full, and settles to empty in one second when you start.
-- **A soft wood block**, off by default, that knocks high as you breathe in, low as you breathe out, and softly on a hold, so you can follow with your eyes closed.
+- **Your own timing**, picked from one line of small filled chips under the circle, each named by its step: 1 to 10 beats to breathe in and out, 0 to 10 for each hold, where 0 skips the hold. A beat is 1.1 seconds, a little slower than a clock, so the count never feels rushed. It starts at in 4, hold 7, out 8, for 10 minutes, with sound on. A chip opens a dark sheet from the bottom of the screen with each value as a round button, the same on iPhone, Android, and desktop, and never a keyboard. Tap a value, tap outside, or drag the sheet down to close it.
+- **One to ten minutes**, ten by default, rounded to whole breaths. The session ends with the number of breaths you took.
+- **One circle**, a soft pink glow inside a thin ring, that grows as you breathe in and shrinks as you breathe out. It waits full, and settles to empty in one second when you start.
+- **A soft wood block**, on by default, that knocks high as you breathe in, low as you breathe out, and softly on a hold, so you can follow with your eyes closed.
 - **The circle always moves**, also when the device asks to reduce motion, because the motion is the guide.
 - **The screen stays awake** during a session, where the browser supports it.
 - **Offline** once you open it, and you can add it to the home screen.
@@ -24,7 +24,7 @@ Pick the beats for each step and a length, tap the circle, and breathe with it u
 
 ## How it works
 
-The code is TypeScript written in [Effect](https://effect.website). [`src/lib/patterns.ts`](src/lib/patterns.ts) defines the timing as a schema: breathing in and out last 1 to 10 whole beats, a hold lasts 0 to 10, and a session lasts 1 to 10 minutes. The dropdowns offer exactly those values, and the script accepts only a value on the list.
+The code is TypeScript written in [Effect](https://effect.website). [`src/lib/patterns.ts`](src/lib/patterns.ts) defines the timing as a schema: breathing in and out last 1 to 10 whole beats, a hold lasts 0 to 10, and a session lasts 1 to 10 minutes. The pickers offer exactly those values, and the script accepts only a value on the list.
 
 [`src/lib/breath.ts`](src/lib/breath.ts) holds the timeline as pure functions. `planSession` turns minutes into whole breaths, and `breathAt` takes the timing and the time since the start and returns the step, how full the circle is, and the beats left. `momentAt` wraps that in one of two states, `Breathing` or `Finished`.
 
