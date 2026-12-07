@@ -46,9 +46,10 @@ bun run dev           # http://localhost:4321
 bun run ci            # format, lint, types, tests, and build
 bun run og-image      # redraw public/og-image.png, the Open Graph image
 bun run maskable-icon # redraw public/maskable-icon-512x512.png, the Android app icon
+bun run deploy        # the gate, then publish dist to Cloudflare Pages
 ```
 
-Astro builds two static pages into `dist/`: the app and the 404 page.
+Astro builds two static pages into `dist/`: the app and the 404 page. [Cloudflare Pages](https://pages.cloudflare.com) serves them at malath.raaqim.org ([`wrangler.toml`](wrangler.toml)), with the cache and HSTS headers in [`public/_headers`](public/_headers). `bun run deploy` publishes a new version.
 
 ## Contributing
 
