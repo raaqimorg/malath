@@ -1,13 +1,18 @@
 ---
 import { formatMinutes, toArabicDigits } from '../lib/arabic';
 import {
-  DEFAULT_IS_SOUND_ON,
   DEFAULT_MINUTES,
+  DEFAULT_SOUND,
   DEFAULT_TIMING,
   MINUTE_OPTIONS,
+  SOUND_NAMES,
+  SOUND_OPTIONS,
+  SOUND_TITLE,
   TIMING_INPUTS,
 } from '../lib/patterns';
 import { STEP_WORDS } from '../lib/words';
+import Sheet from './Sheet.astro';
+import SoundIcon from './SoundIcon.astro';
 ---
 
 <form class="controls" data-controls>
@@ -31,75 +36,63 @@ import { STEP_WORDS } from '../lib/words';
     <span data-chip="minutes">{formatMinutes(DEFAULT_MINUTES)}</span>
   </button>
 
-  <label class="sound" title="إرشاد صوتي">
-    <input type="checkbox" name="sound" checked={DEFAULT_IS_SOUND_ON} />
-    <span class="visually-hidden">إرشاد صوتي</span>
-    <svg class="speaker" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M4 9h4l5-4v14l-5-4H4z"></path>
-      <path class="speaker-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path>
-      <path class="speaker-off" d="M3 4l18 16"></path>
-    </svg>
-  </label>
+  <div class="sound-step">
+    <button class="sound" type="button" popovertarget="sheet-sound">
+      <span class="visually-hidden">
+        {SOUND_TITLE}، <span data-sound-name>{SOUND_NAMES[DEFAULT_SOUND]}</span>
+      </span>
+      <span class="sound-chip-icon" data-sound-icon>
+        <SoundIcon sound={DEFAULT_SOUND} />
+      </span>
+    </button>
+    <span class="step-name" aria-hidden="true" data-sound-name>
+      {SOUND_NAMES[DEFAULT_SOUND]}
+    </span>
+  </div>
 
   {TIMING_INPUTS.map((input) => (
-    <div class="sheet" id={`sheet-${input.field}`} popover="auto">
-      <div class="sheet-panel">
-        <div class="sheet-grabber" aria-hidden="true"></div>
-        <fieldset class="sheet-field">
-          <legend class="sheet-title">مدة {input.name}</legend>
-          <div class="options">
-            {input.options.map((beats) => (
-              <label class="option">
-                <input
-                  type="radio"
-                  name={input.field}
-                  value={beats}
-                  checked={beats === DEFAULT_TIMING[input.field]}
-                />
-                <span>{toArabicDigits(beats)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+    <Sheet id={`sheet-${input.field}`} title={`مدة ${input.name}`}>
+      <div class="options">
+        {input.options.map((beats) => (
+          <label class="option">
+            <input
+              type="radio"
+              name={input.field}
+              value={beats}
+              checked={beats === DEFAULT_TIMING[input.field]}
+            />
+            <span>{toArabicDigits(beats)}</span>
+          </label>
+        ))}
       </div>
-      <button
-        class="sheet-scrim"
-        type="button"
-        popovertarget={`sheet-${input.field}`}
-        popovertargetaction="hide"
-      >
-        <span class="visually-hidden">إغلاق</span>
-      </button>
-    </div>
+    </Sheet>
   ))}
 
-  <div class="sheet" id="sheet-minutes" popover="auto">
-    <div class="sheet-panel">
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <fieldset class="sheet-field">
-        <legend class="sheet-title">المدة بالدقائق</legend>
-        <div class="options">
-          {MINUTE_OPTIONS.map((minutes) => (
-            <label class="option">
-              <input
-                type="radio"
-                name="minutes"
-                value={minutes}
-                checked={minutes === DEFAULT_MINUTES}
-              />
-              <span>{toArabicDigits(minutes)}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+  <Sheet id="sheet-minutes" title="المدة بالدقائق">
+    <div class="options">
+      {MINUTE_OPTIONS.map((minutes) => (
+        <label class="option">
+          <input
+            type="radio"
+            name="minutes"
+            value={minutes}
+            checked={minutes === DEFAULT_MINUTES}
+          />
+          <span>{toArabicDigits(minutes)}</span>
+        </label>
+      ))}
     </div>
-    <button
-      class="sheet-scrim"
-      type="button"
-      popovertarget="sheet-minutes"
-      popovertargetaction="hide"
-    >
-      <span class="visually-hidden">إغلاق</span>
-    </button>
-  </div>
+  </Sheet>
+
+  <Sheet id="sheet-sound" title={SOUND_TITLE} staysOpen>
+    <div class="options sound-options" data-sounds>
+      {SOUND_OPTIONS.map((sound) => (
+        <label class="option sound-option">
+          <input type="radio" name="sound" value={sound} checked={sound === DEFAULT_SOUND} />
+          <SoundIcon sound={sound} />
+          <span>{SOUND_NAMES[sound]}</span>
+        </label>
+      ))}
+    </div>
+  </Sheet>
 </form>

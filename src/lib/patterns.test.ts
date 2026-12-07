@@ -3,19 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { breathAt, cycleMs } from './breath';
 import {
   decodeTiming,
-  DEFAULT_IS_SOUND_ON,
+  decodeSound,
   DEFAULT_MINUTES,
+  DEFAULT_SOUND,
   DEFAULT_TIMING,
   findMinutes,
   findBeats,
+  findSound,
   findTimingInput,
+  SOUND_NAMES,
+  SOUND_OPTIONS,
   MINUTE_OPTIONS,
   stepsOf,
   TIMING_INPUTS,
 } from './patterns';
 
 describe('defaults', () => {
-  it('breathe in for 4, hold for 7, and out for 8, for 10 minutes with sound, ending empty', () => {
+  it('breathe in for 4, hold for 7, and out for 8, for 10 minutes with a soft ring, ending empty', () => {
     expect(stepsOf(DEFAULT_TIMING)).toEqual([
       { kind: 'inhale', beats: 4 },
       { kind: 'hold', beats: 7 },
@@ -23,7 +27,7 @@ describe('defaults', () => {
     ]);
     expect(breathAt(DEFAULT_TIMING, cycleMs(DEFAULT_TIMING) - 1).fullness).toBeCloseTo(0, 5);
     expect(DEFAULT_MINUTES).toBe(10);
-    expect(DEFAULT_IS_SOUND_ON).toBe(true);
+    expect(DEFAULT_SOUND).toBe('softRing');
   });
 });
 
@@ -85,5 +89,34 @@ describe('saved timing', () => {
     expect(decodeTiming('{"inhale":0,"holdIn":0,"exhale":4,"holdOut":0}')).toEqual(Option.none());
     expect(decodeTiming('{"inhale":4,"holdIn":0,"exhale":11,"holdOut":0}')).toEqual(Option.none());
     expect(decodeTiming('calm')).toEqual(Option.none());
+  });
+});
+
+describe('the sounds', () => {
+  it('offers silence first, then the sounds from calm to busy, each with a name', () => {
+    expect(SOUND_OPTIONS).toEqual([
+      'silence',
+      'softRing',
+      'rinBell',
+      'singingBowl',
+      'handpan',
+      'woodBlock',
+      'risingNotes',
+      'beatTaps',
+    ]);
+    for (const sound of SOUND_OPTIONS) expect(SOUND_NAMES[sound].length).toBeGreaterThan(1);
+    expect(SOUND_NAMES.silence).toBe('صمت');
+  });
+
+  it('finds only the sounds it offers', () => {
+    expect(findSound('handpan')).toEqual(Option.some('handpan'));
+    expect(findSound('on')).toEqual(Option.none());
+  });
+
+  it('reads a saved sound, and the on or off saved before there were sounds', () => {
+    expect(decodeSound('rinBell')).toBe('rinBell');
+    expect(decodeSound('off')).toBe('silence');
+    expect(decodeSound('on')).toBe(DEFAULT_SOUND);
+    expect(decodeSound('anything')).toBe(DEFAULT_SOUND);
   });
 });

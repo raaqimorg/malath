@@ -29,30 +29,32 @@ import {
   transition,
 } from '../lib/page';
 import {
+  decodeSound,
   decodeTiming,
-  DEFAULT_IS_SOUND_ON,
   DEFAULT_MINUTES,
+  DEFAULT_SOUND,
   DEFAULT_TIMING,
   findMinutes,
   findBeats,
+  findSound,
   findTimingInput,
   type Minutes,
-  type StepKind,
+  type Sound,
+  SOUND_NAMES,
   TIMING_INPUTS,
+  type Voice,
+  voiceOf,
 } from '../lib/patterns';
 import { loadSetting, saveSetting, STORAGE_KEYS } from '../lib/storage';
-import { knockFor, pinkNoise } from '../lib/tones';
+import { cueOf } from '../lib/tones';
 import { REST_WORD, STEP_ANNOUNCEMENTS, STEP_WORDS } from '../lib/words';
-
-type Sound = {
-  readonly context: AudioContext;
-  readonly noise: AudioBuffer;
-};
+import { makeMixer, makePlayer, type Mixer, type Player, playSample } from './voices';
 
 type Page = {
   readonly state: Ref.Ref<PageState>;
-  readonly sound: Ref.Ref<Option.Option<Sound>>;
+  readonly mixer: Ref.Ref<Option.Option<Mixer>>;
   readonly sessions: FiberHandle.FiberHandle<void>;
+  readonly samples: FiberHandle.FiberHandle<void>;
 };
 
 const getElement = <T extends Element>(selector: string, elementType: new () => T): T => {
@@ -67,6 +69,8 @@ const toggleButton = getElement('[data-toggle]', HTMLButtonElement);
 const controlsForm = getElement('[data-controls]', HTMLFormElement);
 const announcer = getElement('[data-announce]', HTMLElement);
 const wordLabels = document.querySelectorAll<HTMLElement>('[data-word]');
+const soundNames = document.querySelectorAll<HTMLElement>('[data-sound-name]');
+const soundIcon = getElement('[data-sound-icon]', HTMLElement);
 const countLabels = document.querySelectorAll<HTMLElement>('[data-count]');
 
 const setText = (elements: NodeListOf<HTMLElement>, text: string): void => {
@@ -77,7 +81,7 @@ const setFullness = (value: Fullness): void => {
   stage.style.setProperty('--fullness', value.toFixed(4));
 };
 
-const pick = (name: string, value: number, text: string): void => {
+const pick = (name: string, value: number | string, text: string): void => {
   const option = controlsForm.querySelector<HTMLInputElement>(
     `input[name="${name}"][value="${value}"]`
   );
@@ -91,9 +95,13 @@ const showSettings = (settings: Settings): void => {
     pick(field, settings.timing[field], toArabicDigits(settings.timing[field]));
   }
   pick('minutes', settings.minutes, formatMinutes(settings.minutes));
-  const soundInput = controlsForm.querySelector<HTMLInputElement>('input[name="sound"]');
-  if (soundInput !== null) soundInput.checked = settings.isSoundOn;
-  for (const sheet of controlsForm.querySelectorAll<HTMLElement>(':popover-open')) {
+  pick('sound', settings.sound, SOUND_NAMES[settings.sound]);
+  setText(soundNames, SOUND_NAMES[settings.sound]);
+  const icon = controlsForm.querySelector(`[data-sounds] [data-icon="${settings.sound}"]`);
+  if (icon !== null) soundIcon.replaceChildren(icon.cloneNode(true));
+  for (const sheet of controlsForm.querySelectorAll<HTMLElement>(
+    '.sheet:popover-open:not([data-stays-open])'
+  )) {
     sheet.hidePopover();
   }
 };
@@ -128,66 +136,61 @@ const showPhase = (state: PageState): Effect.Effect<void> =>
     });
   });
 
-const NOISE_SECONDS = 4;
-
-const makeSound = (): Sound => {
-  const context = new AudioContext();
-  const noise = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
-  noise.getChannelData(0).set(pinkNoise(noise.length, Math.random));
-  return { context, noise };
-};
-
-const resumeAudio = (page: Page): Effect.Effect<void> =>
+const resumeAudio = (page: Page): Effect.Effect<Mixer> =>
   Effect.gen(function* () {
-    const sound = Option.getOrElse(yield* Ref.get(page.sound), makeSound);
-    yield* Ref.set(page.sound, Option.some(sound));
-    void sound.context.resume();
+    const mixer = Option.getOrElse(yield* Ref.get(page.mixer), makeMixer);
+    yield* Ref.set(page.mixer, Option.some(mixer));
+    void mixer.context.resume();
+    return mixer;
   });
 
 const suspendAudio = (page: Page): Effect.Effect<void> =>
-  Effect.map(Ref.get(page.sound), (sound) => {
-    if (Option.isSome(sound)) void sound.value.context.suspend();
+  Effect.map(Ref.get(page.mixer), (mixer) => {
+    if (Option.isSome(mixer)) void mixer.value.context.suspend();
   });
 
-const envelope = (
-  gain: GainNode,
-  at: number,
-  peak: number,
-  riseSeconds: number,
-  endSeconds: number
-): void => {
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(peak, at + riseSeconds);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + endSeconds);
+const usePlayer = (make: () => Player): Effect.Effect<Player, never, Scope.Scope> =>
+  Effect.acquireRelease(Effect.sync(make), (player) => Effect.sync(player.release));
+
+const SAMPLE_MS = 3000;
+
+const playSampleOf = (mixer: Mixer, voice: Voice): Effect.Effect<void> =>
+  Effect.andThen(
+    usePlayer(() => playSample(mixer, voice)),
+    Effect.sleep(SAMPLE_MS)
+  ).pipe(Effect.scoped);
+
+const stopSampleOnClose = (page: Page): Effect.Effect<void, never, Scope.Scope> => {
+  const sheet = getElement('#sheet-sound', HTMLElement);
+  const listener = (event: Event): void => {
+    if (event instanceof ToggleEvent && event.newState === 'closed') {
+      Effect.runFork(FiberHandle.clear(page.samples));
+    }
+  };
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      sheet.addEventListener('toggle', listener);
+    }),
+    () =>
+      Effect.sync(() => {
+        sheet.removeEventListener('toggle', listener);
+      })
+  );
 };
 
-const playKnock = (page: Page, kind: StepKind): Effect.Effect<void> =>
-  Effect.map(Ref.get(page.sound), (sound) => {
-    if (Option.isNone(sound)) return;
-    const { context, noise } = sound.value;
-    const { hz, volume } = knockFor(kind);
-    const at = context.currentTime + 0.01;
+type Cueing = (breath: Breath) => void;
 
-    const click = context.createBufferSource();
-    click.buffer = noise;
-    const band = context.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = hz * 1.6;
-    band.Q.value = 6;
-    const clickGain = context.createGain();
-    envelope(clickGain, at, 0.45 * volume, 0.003, 0.07);
-    click.connect(band).connect(clickGain).connect(context.destination);
-    click.start(at, Math.random() * (NOISE_SECONDS - 1));
-    click.stop(at + 0.1);
-
-    const body = context.createOscillator();
-    body.frequency.setValueAtTime(hz, at);
-    body.frequency.exponentialRampToValueAtTime(hz * 0.8, at + 0.09);
-    const bodyGain = context.createGain();
-    envelope(bodyGain, at, 0.2 * volume, 0.004, 0.12);
-    body.connect(bodyGain).connect(context.destination);
-    body.start(at);
-    body.stop(at + 0.15);
+const playerFor = (
+  page: Page,
+  session: Session,
+  voice: Voice
+): Effect.Effect<Cueing, never, Scope.Scope> =>
+  Effect.gen(function* () {
+    const mixer = yield* resumeAudio(page);
+    const player = yield* usePlayer(() => makePlayer(mixer, voice));
+    return (breath: Breath) => {
+      player.play(cueOf(session.timing, breath), mixer.context.currentTime);
+    };
   });
 
 const requestWakeLock: Effect.Effect<void, never, Scope.Scope> = Effect.acquireRelease(
@@ -286,22 +289,22 @@ const swapText = (
   );
 
 const showBreath = (
-  page: Page,
   breath: Breath,
   previous: Option.Option<Breath>,
-  isSoundOn: boolean
+  cue: Cueing
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     setFullness(breath.fullness);
     const isNewStep = hasChanged(previous, breath, (shown) => shown.stepIndex);
+    const isNewBeat = hasChanged(previous, breath, (shown) => shown.beatsLeft);
+    if (isNewStep || isNewBeat) cue(breath);
     if (isNewStep) {
       yield* Effect.forkScoped(
         swapText(wordLabels, STEP_WORDS[breath.kind], Option.isSome(previous), STEP_FADE)
       );
       announcer.textContent = STEP_ANNOUNCEMENTS[breath.kind];
-      if (isSoundOn) yield* playKnock(page, breath.kind);
     }
-    if (hasChanged(previous, breath, (shown) => shown.beatsLeft)) {
+    if (isNewBeat) {
       yield* Effect.forkScoped(
         swapText(
           countLabels,
@@ -316,7 +319,7 @@ const showBreath = (
 const breathe = (
   page: Page,
   session: Session,
-  isSoundOn: boolean,
+  cue: Cueing,
   previous: Option.Option<Breath>
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
@@ -325,8 +328,8 @@ const breathe = (
     yield* matchMoment(momentAt(session.timing, session.plan, now - session.startedAt), {
       Finished: () => Effect.void,
       Breathing: ({ breath }) =>
-        Effect.andThen(showBreath(page, breath, previous, isSoundOn), () =>
-          breathe(page, session, isSoundOn, Option.some(breath))
+        Effect.andThen(showBreath(breath, previous, cue), () =>
+          breathe(page, session, cue, Option.some(breath))
         ),
     });
   });
@@ -364,11 +367,17 @@ const settle: Effect.Effect<void> = Effect.acquireUseRelease(
   cancelAll
 );
 
-const runSession = (page: Page, session: Session, isSoundOn: boolean): Effect.Effect<void> =>
+const SILENT: Cueing = () => {};
+
+const runSession = (page: Page, session: Session, sound: Sound): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* holdWakeLock;
+    const cue = yield* Option.match(voiceOf(sound), {
+      onNone: () => Effect.succeed(SILENT),
+      onSome: (voice) => playerFor(page, session, voice),
+    });
     yield* settle;
-    yield* breathe(page, session, isSoundOn, Option.none());
+    yield* breathe(page, session, cue, Option.none());
     yield* dispatch(page, Finish({ startedAt: session.startedAt }));
   }).pipe(Effect.scoped);
 
@@ -377,21 +386,29 @@ const saveSettings = (settings: Settings): Effect.Effect<void> =>
     [
       saveSetting(STORAGE_KEYS.timing, JSON.stringify(settings.timing)),
       saveSetting(STORAGE_KEYS.minutes, String(settings.minutes)),
-      saveSetting(STORAGE_KEYS.sound, settings.isSoundOn ? 'on' : 'off'),
+      saveSetting(STORAGE_KEYS.sound, settings.sound),
     ],
     { discard: true }
   );
 
 const runCommand = (page: Page, command: Command): Effect.Effect<void> =>
   matchCommand(command, {
-    Start: ({ session, isSoundOn }) =>
+    Start: ({ session, sound }) =>
       Effect.gen(function* () {
-        if (isSoundOn) yield* resumeAudio(page);
-        yield* FiberHandle.run(page.sessions, runSession(page, session, isSoundOn));
+        yield* FiberHandle.clear(page.samples);
+        if (Option.isSome(voiceOf(sound))) yield* resumeAudio(page);
+        yield* FiberHandle.run(page.sessions, runSession(page, session, sound));
       }),
     Stop: () => FiberHandle.clear(page.sessions),
     Save: ({ settings }) => saveSettings(settings),
-    SetSound: ({ isSoundOn }) => (isSoundOn ? resumeAudio(page) : suspendAudio(page)),
+    SetSound: ({ sound }) =>
+      Option.match(voiceOf(sound), {
+        onNone: () => Effect.andThen(FiberHandle.clear(page.samples), suspendAudio(page)),
+        onSome: (voice) =>
+          Effect.flatMap(resumeAudio(page), (mixer) =>
+            FiberHandle.run(page.samples, playSampleOf(mixer, voice))
+          ),
+      }),
   });
 
 function dispatch(page: Page, event: PageEvent): Effect.Effect<void> {
@@ -408,7 +425,7 @@ function dispatch(page: Page, event: PageEvent): Effect.Effect<void> {
 
 const choiceFor = (control: HTMLInputElement): Option.Option<PageEvent> =>
   Match.value(control.name).pipe(
-    Match.when('sound', () => Option.some(ChooseSound({ isSoundOn: control.checked }))),
+    Match.when('sound', () => Option.none()),
     Match.when('minutes', () =>
       Option.map(findMinutes(control.value), (minutes) => ChooseMinutes({ minutes }))
     ),
@@ -421,22 +438,30 @@ const choiceFor = (control: HTMLInputElement): Option.Option<PageEvent> =>
     )
   );
 
-const eventFor = (event: Event): Option.Option<PageEvent> => {
-  if (event.type === 'touchstart') return Option.none();
-  if (event.type === 'click')
-    return Option.some(Press({ control: 'stage', at: performance.now() }));
-  if (event instanceof KeyboardEvent) {
-    return event.key === 'Escape'
-      ? Option.some(Press({ control: 'escape', at: performance.now() }))
-      : Option.none();
-  }
-  return event.target instanceof HTMLInputElement ? choiceFor(event.target) : Option.none();
-};
+type EventMap = (event: Event) => Option.Option<PageEvent>;
+
+const pressStage: EventMap = () => Option.some(Press({ control: 'stage', at: performance.now() }));
+
+const pressEscape: EventMap = (event) =>
+  event instanceof KeyboardEvent && event.key === 'Escape'
+    ? Option.some(Press({ control: 'escape', at: performance.now() }))
+    : Option.none();
+
+const chooseValue: EventMap = (event) =>
+  event.target instanceof HTMLInputElement ? choiceFor(event.target) : Option.none();
+
+const chooseSound: EventMap = (event) =>
+  event.target instanceof HTMLInputElement && event.target.name === 'sound'
+    ? Option.map(findSound(event.target.value), (sound) => ChooseSound({ sound }))
+    : Option.none();
+
+const ignore: EventMap = () => Option.none();
 
 const listen = (
   page: Page,
   target: EventTarget,
-  type: 'click' | 'change' | 'keydown' | 'touchstart'
+  type: 'click' | 'change' | 'keydown' | 'touchstart',
+  eventFor: EventMap
 ): Effect.Effect<void, never, Scope.Scope> => {
   const listener = (event: Event): void => {
     Option.map(eventFor(event), (pageEvent) => Effect.runFork(dispatch(page, pageEvent)));
@@ -462,7 +487,8 @@ const dragToClose = (panel: HTMLElement): Effect.Effect<void, never, Scope.Scope
   let wasDragged = false;
   const onDown = (event: PointerEvent): void => {
     wasDragged = false;
-    if (event.target instanceof Element && event.target.closest('.option') !== null) return;
+    if (event.target instanceof Element && event.target.closest('.option, .sheet-close') !== null)
+      return;
     start = Option.some(event.clientY);
     travel = 0;
     panel.setPointerCapture(event.pointerId);
@@ -514,10 +540,7 @@ const loadSettings: Effect.Effect<Settings> = Effect.gen(function* () {
   return {
     timing: Option.getOrElse(Option.flatMap(savedTiming, decodeTiming), () => DEFAULT_TIMING),
     minutes: Option.getOrElse(Option.flatMap(savedMinutes, findMinutes), () => DEFAULT_MINUTES),
-    isSoundOn: Option.match(savedSound, {
-      onNone: () => DEFAULT_IS_SOUND_ON,
-      onSome: (sound) => sound === 'on',
-    }),
+    sound: Option.match(savedSound, { onNone: () => DEFAULT_SOUND, onSome: decodeSound }),
   };
 });
 
@@ -525,15 +548,18 @@ const main: Effect.Effect<never, never, Scope.Scope> = Effect.gen(function* () {
   const initial = Resting({ settings: yield* loadSettings, announcement: Option.none() });
   const page: Page = {
     state: yield* Ref.make<PageState>(initial),
-    sound: yield* Ref.make(Option.none<Sound>()),
+    mixer: yield* Ref.make(Option.none<Mixer>()),
     sessions: yield* FiberHandle.make<void>(),
+    samples: yield* FiberHandle.make<void>(),
   };
   showSettings(settingsOf(initial));
   yield* showPhase(initial);
-  yield* listen(page, toggleButton, 'click');
-  yield* listen(page, controlsForm, 'change');
-  yield* listen(page, document, 'keydown');
-  yield* listen(page, document, 'touchstart');
+  yield* listen(page, toggleButton, 'click', pressStage);
+  yield* listen(page, controlsForm, 'change', chooseValue);
+  yield* listen(page, getElement('[data-sounds]', HTMLElement), 'click', chooseSound);
+  yield* listen(page, document, 'keydown', pressEscape);
+  yield* listen(page, document, 'touchstart', ignore);
+  yield* stopSampleOnClose(page);
   for (const panel of controlsForm.querySelectorAll<HTMLElement>('.sheet-panel')) {
     yield* dragToClose(panel);
   }

@@ -1,11 +1,11 @@
 import { Data, Option } from 'effect';
 import { type BreathCount, planSession, type SessionPlan, SETTLE_MS } from './breath';
-import type { Minutes, Timing, TimingField } from './patterns';
+import type { Minutes, Sound, Timing, TimingField } from './patterns';
 
 export type Settings = {
   readonly timing: Timing;
   readonly minutes: Minutes;
-  readonly isSoundOn: boolean;
+  readonly sound: Sound;
 };
 
 export type Session = {
@@ -33,7 +33,7 @@ export type PageEvent = Data.TaggedEnum<{
   Press: { readonly control: 'stage' | 'escape'; readonly at: number };
   ChooseBeats: { readonly field: TimingField; readonly beats: number };
   ChooseMinutes: { readonly minutes: Minutes };
-  ChooseSound: { readonly isSoundOn: boolean };
+  ChooseSound: { readonly sound: Sound };
   Finish: { readonly startedAt: number };
 }>;
 
@@ -47,10 +47,10 @@ export const {
 } = Data.taggedEnum<PageEvent>();
 
 export type Command = Data.TaggedEnum<{
-  Start: { readonly session: Session; readonly isSoundOn: boolean };
+  Start: { readonly session: Session; readonly sound: Sound };
   Stop: { readonly session: Session };
   Save: { readonly settings: Settings };
-  SetSound: { readonly isSoundOn: boolean };
+  SetSound: { readonly sound: Sound };
 }>;
 
 export const { Start, Stop, Save, SetSound, $match: matchCommand } = Data.taggedEnum<Command>();
@@ -84,7 +84,7 @@ const start = (settings: Settings, at: number): Transition => {
     minutes: settings.minutes,
     plan: planSession(settings.timing, settings.minutes),
   };
-  return [Running({ settings, session }), [Start({ session, isSoundOn: settings.isSoundOn })]];
+  return [Running({ settings, session }), [Start({ session, sound: settings.sound })]];
 };
 
 const press = (state: PageState, control: 'stage' | 'escape', at: number): Transition =>
@@ -140,11 +140,11 @@ export const transition = (state: PageState, event: PageEvent): Transition =>
         timing: { ...settings.timing, [field]: beats },
       })),
     ChooseMinutes: ({ minutes }) => choose(state, (settings) => ({ ...settings, minutes })),
-    ChooseSound: ({ isSoundOn }) =>
+    ChooseSound: ({ sound }) =>
       choose(
         state,
-        (settings) => ({ ...settings, isSoundOn }),
-        (settings) => [SetSound({ isSoundOn: settings.isSoundOn })]
+        (settings) => ({ ...settings, sound }),
+        (settings) => [SetSound({ sound: settings.sound })]
       ),
     Finish: ({ startedAt }) => finish(state, startedAt),
   });

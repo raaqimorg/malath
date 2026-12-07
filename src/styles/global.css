@@ -6,7 +6,9 @@
 
 :root {
   --ground: #0c0a0b;
-  --backdrop: radial-gradient(120% 80% at 50% 40%, #151113 0%, #0a0809 70%);
+  --backdrop:
+    linear-gradient(var(--ground), transparent 14%, transparent 86%, var(--ground)),
+    radial-gradient(120% 80% at 50% 40%, #151113 0%, var(--ground) 70%);
   --surface: #171214;
   --text: #e6dadf;
   --soft: #b8a8b0;
@@ -20,12 +22,15 @@
   --size: min(84vw, 58svh, 30rem);
   --font: "Playpen Sans Arabic Variable", system-ui, sans-serif;
   --text-caption: 0.8125rem;
+  --text-subheadline: 0.9375rem;
   --text-body: 1.0625rem;
+  --text-headline: 1.125rem;
   --text-title-3: 1.25rem;
   --text-title-1: 1.75rem;
   --text-large-title: 2.125rem;
   --weight-regular: 400;
   --weight-medium: 500;
+  --weight-bold: 700;
   --leading-tight: 1.3;
   --leading-body: 1.5;
   --settle: 600ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -47,7 +52,7 @@ body {
   margin: 0;
   min-height: 100svh;
   color: var(--soft);
-  background: var(--backdrop);
+  background: var(--backdrop) var(--ground);
   background-attachment: fixed;
   font-family: var(--font);
   font-weight: var(--weight-regular);
@@ -64,6 +69,7 @@ body::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   opacity: 0.06;
   mix-blend-mode: screen;
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
 }
 
 .visually-hidden {
@@ -255,7 +261,7 @@ html[data-state="running"] .controls {
 }
 
 .value:focus-visible,
-.sound:has(:focus-visible),
+.sound:focus-visible,
 .option:has(:focus-visible) {
   outline: 2px solid var(--pink);
   outline-offset: 2px;
@@ -266,15 +272,23 @@ html[data-state="running"] .controls {
   font-size: var(--text-body);
 }
 
+.sound-step {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  gap: 0.375rem;
+}
+
 .sound {
   position: relative;
   display: grid;
   width: min(3rem, 12.5vw);
   height: 3rem;
-  flex-shrink: 0;
+  padding: 0;
+  border: 0;
   border-radius: 0.875rem;
   place-items: center;
-  color: var(--muted);
+  color: var(--pink);
   background: var(--chip);
   cursor: pointer;
   transition:
@@ -284,43 +298,29 @@ html[data-state="running"] .controls {
   touch-action: manipulation;
 }
 
-.sound input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
-  appearance: none;
-  outline: none;
+.controls:has(input[name="sound"][value="silence"]:checked) .sound {
+  color: var(--muted);
 }
 
-.sound:has(:checked) {
-  color: var(--pink);
+.sound-chip-icon {
+  display: grid;
+  pointer-events: none;
 }
 
-.speaker {
+.sound-icon {
   position: relative;
   width: 1.5rem;
   height: 1.5rem;
   fill: none;
   stroke: currentcolor;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+.sound-icon[data-icon="silence"] {
   transform: scaleX(-1);
-}
-
-.speaker-on,
-.sound:has(:checked) .speaker-off {
-  display: none;
-}
-
-.sound:has(:checked) .speaker-on {
-  display: inline;
 }
 
 @media (hover: hover) {
@@ -331,6 +331,7 @@ html[data-state="running"] .controls {
 
   .value:hover,
   .sound:hover,
+  .sheet-close:hover,
   .option:not(:has(:checked)):hover {
     background: var(--chip-pressed);
   }
@@ -347,22 +348,10 @@ html[data-state="running"] .controls {
   border: 0;
   overflow: hidden;
   color: var(--text);
-  background: rgb(0 0 0 / 0.55);
-  opacity: 0;
+  background: transparent;
   transition:
-    opacity var(--sheet),
     overlay var(--sheet) allow-discrete,
     display var(--sheet) allow-discrete;
-}
-
-.sheet:popover-open {
-  opacity: 1;
-}
-
-@starting-style {
-  .sheet:popover-open {
-    opacity: 0;
-  }
 }
 
 .sheet-panel {
@@ -374,7 +363,10 @@ html[data-state="running"] .controls {
   padding: 0 max(1rem, env(safe-area-inset-right))
     max(2rem, calc(env(safe-area-inset-bottom) + 1rem)) max(1rem, env(safe-area-inset-left));
   border-radius: 1.5rem 1.5rem 0 0;
-  background: var(--surface);
+  background: linear-gradient(var(--surface) calc(100% - 2rem), var(--ground));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 -0.5rem 2.5rem rgb(0 0 0 / 0.5);
   translate: 0 100%;
   transition: translate var(--sheet);
   touch-action: none;
@@ -385,17 +377,67 @@ html[data-state="running"] .controls {
 }
 
 .sheet-grabber {
-  width: 36px;
-  height: 5px;
-  margin: 5px auto 1rem;
-  border-radius: 2.5px;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
   background: rgb(235 235 245 / 0.3);
 }
 
-@media (pointer: fine) {
-  .sheet-grabber {
-    visibility: hidden;
-  }
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.75rem;
+}
+
+.sheet-close {
+  position: relative;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  place-items: center;
+  color: var(--soft);
+  background: var(--chip);
+  cursor: pointer;
+  transition:
+    background-color var(--press),
+    color var(--press),
+    transform var(--press);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.sheet-close::after {
+  position: absolute;
+  inset: -0.25rem;
+  content: "";
+}
+
+.sheet-close:active {
+  background: var(--chip-pressed);
+  transform: scale(0.94);
+}
+
+.sheet-close:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+.sheet-close-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .sheet:popover-open .sheet-panel {
@@ -413,8 +455,17 @@ html[data-state="running"] .controls {
   inset: 0;
   padding: 0;
   border: 0;
-  background: none;
+  background: transparent;
   -webkit-tap-highlight-color: transparent;
+}
+
+.stage,
+.controls > :not(.sheet) {
+  transition: opacity var(--sheet);
+}
+
+.app:has(.sheet:popover-open) :is(.stage, .controls > :not(.sheet)) {
+  opacity: 0.35;
 }
 
 .sheet-scrim:focus-visible {
@@ -430,13 +481,11 @@ html[data-state="running"] .controls {
 }
 
 .sheet-title {
-  width: 100%;
-  margin-block-end: 1rem;
-  padding: 0;
-  font-size: var(--text-body);
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
-  text-align: center;
-  color: var(--soft);
+  color: var(--text);
 }
 
 .options {
@@ -444,6 +493,10 @@ html[data-state="running"] .controls {
   grid-template-columns: repeat(6, minmax(0, 3.5rem));
   justify-content: center;
   gap: 0.5rem;
+}
+
+.sound-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .option {
@@ -486,6 +539,23 @@ html[data-state="running"] .controls {
 .option:has(:checked) {
   color: var(--ground);
   background: var(--pink);
+}
+
+.sound-option {
+  min-height: 0;
+  aspect-ratio: auto;
+  padding: 0.75rem 0.5rem;
+  border-radius: 0.875rem;
+  grid-template-rows: 1.75rem 1.25rem;
+  align-content: center;
+  row-gap: 0.25rem;
+  font-size: var(--text-subheadline);
+  line-height: 1.25rem;
+}
+
+.sound-option .sound-icon {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .noscript {
@@ -555,13 +625,6 @@ html[data-state="running"] .controls {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sheet-panel,
-  .sheet:popover-open .sheet-panel {
-    translate: none;
-  }
-}
-
 @media (prefers-contrast: more) {
   :root {
     --muted: #bfaeb6;
@@ -578,7 +641,6 @@ html[data-state="running"] .controls {
     border: 2px solid CanvasText;
   }
 
-  .sound:has(:checked),
   .option:has(:checked) {
     outline: 2px solid Highlight;
   }
