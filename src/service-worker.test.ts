@@ -47,6 +47,7 @@ describe('the service worker', () => {
       'apple-touch-icon.png',
       'android-chrome-192x192.png',
       'android-chrome-512x512.png',
+      'maskable-icon-512x512.png',
     ];
     const unrevised = files.filter((url) => !/^[0-9a-f]{32}$/u.test(revisionsByUrl.get(url) ?? ''));
     expect(unrevised).toEqual([]);

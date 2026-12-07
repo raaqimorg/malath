@@ -41,10 +41,11 @@ The page is Arabic only, with Arabic-Indic digits and Arabic number agreement ([
 You need [Bun](https://bun.sh) 1.4 or later.
 
 ```bash
-bun install      # also turns on the git hooks
-bun run dev      # http://localhost:4321
-bun run ci       # format, lint, types, tests, and build
-bun run og-image # redraw public/og-image.png, the Open Graph image
+bun install           # also turns on the git hooks
+bun run dev           # http://localhost:4321
+bun run ci            # format, lint, types, tests, and build
+bun run og-image      # redraw public/og-image.png, the Open Graph image
+bun run maskable-icon # redraw public/maskable-icon-512x512.png, the Android app icon
 ```
 
 Astro builds two static pages into `dist/`: the app and the 404 page.
