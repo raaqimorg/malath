@@ -26,6 +26,10 @@ export type Player = {
   readonly release: () => void;
 };
 
+type AudioSessionHost = {
+  readonly audioSession?: { type: string };
+};
+
 type Hum = {
   readonly gain: GainNode;
   readonly oscillators: readonly OscillatorNode[];
@@ -39,6 +43,8 @@ const GLIDE_SECONDS = 0.03;
 const SAMPLE_DELAY_SECONDS = 0.05;
 
 export const makeMixer = (): Mixer => {
+  const { audioSession }: Navigator & AudioSessionHost = navigator;
+  if (audioSession !== undefined) audioSession.type = 'playback';
   const context = new AudioContext();
   const output = context.createGain();
   output.gain.value = OUTPUT_LEVEL;
