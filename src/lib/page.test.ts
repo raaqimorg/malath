@@ -28,7 +28,7 @@ import {
 } from './page';
 import { DEFAULT_TIMING } from './patterns';
 
-const settings: Settings = { timing: DEFAULT_TIMING, minutes: 1, isSoundOn: false };
+const settings: Settings = { timing: DEFAULT_TIMING, minutes: 1, sound: 'silence' };
 const resting = Resting({ settings, announcement: Option.none() });
 const sessionAt = (startedAt: number, from: Settings = settings): Session => ({
   startedAt,
@@ -43,7 +43,7 @@ describe('transition', () => {
     const session = sessionAt(100 + SETTLE_MS);
     expect(transition(resting, Press({ control: 'stage', at: 100 }))).toEqual([
       Running({ settings, session }),
-      [Start({ session, isSoundOn: false })],
+      [Start({ session, sound: 'silence' })],
     ]);
     const done = Done({ settings, breaths: session.plan.breaths, minutes: 1 });
     expect(transition(done, Press({ control: 'stage', at: 100 }))[0]).toEqual(
@@ -68,7 +68,7 @@ describe('transition', () => {
     for (const event of [
       ChooseBeats({ field: 'exhale', beats: 8 }),
       ChooseMinutes({ minutes: 5 }),
-      ChooseSound({ isSoundOn: true }),
+      ChooseSound({ sound: 'handpan' }),
     ]) {
       expect(transition(running, event)).toEqual([running, []]);
     }
@@ -80,10 +80,10 @@ describe('transition', () => {
       Resting({ settings: next, announcement: Option.none() }),
       [Save({ settings: next })],
     ]);
-    const withSound = { ...settings, isSoundOn: true };
-    expect(transition(resting, ChooseSound({ isSoundOn: true }))[1]).toEqual([
+    const withSound = { ...settings, sound: 'handpan' as const };
+    expect(transition(resting, ChooseSound({ sound: 'handpan' }))[1]).toEqual([
       Save({ settings: withSound }),
-      SetSound({ isSoundOn: true }),
+      SetSound({ sound: 'handpan' }),
     ]);
   });
 
@@ -125,7 +125,7 @@ describe('every sequence of six events', () => {
     (_state, _latest, _older, at) => Press({ control: 'stage', at }),
     (_state, _latest, _older, at) => Press({ control: 'escape', at }),
     () => ChooseBeats({ field: 'exhale', beats: 8 }),
-    () => ChooseSound({ isSoundOn: true }),
+    () => ChooseSound({ sound: 'handpan' }),
     (_state, latest) => Finish({ startedAt: latest }),
     (_state, _latest, older) => Finish({ startedAt: older }),
   ];
@@ -177,8 +177,8 @@ describe('every sequence of six events', () => {
         saved === settingsOf(next)
           ? walk
           : { ...walk, broken: [...walk.broken, 'saved other settings'] },
-      SetSound: ({ isSoundOn }) =>
-        isSoundOn === settingsOf(next).isSoundOn
+      SetSound: ({ sound }) =>
+        sound === settingsOf(next).sound
           ? walk
           : { ...walk, broken: [...walk.broken, 'set the wrong sound'] },
     });

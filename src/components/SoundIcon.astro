@@ -1,0 +1,44 @@
+---
+import type { Sound } from '../lib/patterns';
+
+type Props = { sound: Sound };
+
+const PATHS: Readonly<Record<Sound, readonly string[]>> = {
+  silence: ['M4 9h4l5-4v14l-5-4H4z', 'M3 4l18 16'],
+  softRing: [
+    'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+    'M8.46 7.79a5.5 5.5 0 0 0 0 8.42M15.54 7.79a5.5 5.5 0 0 1 0 8.42',
+    'M6.84 4.63a9 9 0 0 0 0 14.74M17.16 4.63a9 9 0 0 1 0 14.74',
+  ],
+  rinBell: ['M6 15v-4.5a6 6 0 0 1 12 0V15l1.5 2.5h-15z', 'M10 17.5a2 2 0 0 0 4 0'],
+  singingBowl: ['M3 10.5h18c0 4.4-4 7.5-9 7.5s-9-3.1-9-7.5z', 'M9.5 20.5h5', 'M14 10.5l5.5-7'],
+  handpan: [
+    'M3 13.7a9 5 0 1 0 18 0a9 5 0 1 0-18 0z',
+    'M8.5 9.1c0-2.2 1.6-3.8 3.5-3.8s3.5 1.6 3.5 3.8',
+  ],
+  woodBlock: [
+    'M5 12.5h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z',
+    'M6.5 16.5h6',
+    'M15.8 8.7L21 3.5',
+    'M12.5 10.2a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0',
+  ],
+  risingNotes: [
+    'M9.5 17.5v-12l10-2v12',
+    'M4.5 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+    'M14.5 15.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+  ],
+  beatTaps: [
+    'M6 20.5l3.5-17h4l3.5 17z',
+    'M11.5 15.5l5-8.5',
+    'M16 6.2a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0',
+  ],
+};
+
+const { sound } = Astro.props;
+---
+
+<svg class="sound-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon={sound}>
+  {PATHS[sound].map((d) => (
+    <path d={d} />
+  ))}
+</svg>

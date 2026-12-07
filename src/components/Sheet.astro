@@ -1,0 +1,51 @@
+---
+type Props = {
+  id: string;
+  title: string;
+  staysOpen?: boolean;
+};
+
+const { id, title, staysOpen = false } = Astro.props;
+const titleId = `${id}-title`;
+---
+
+<div
+  class="sheet"
+  id={id}
+  popover="auto"
+  role="dialog"
+  aria-labelledby={titleId}
+  data-stays-open={staysOpen ? '' : undefined}
+>
+  <div class="sheet-panel">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h2 class="sheet-title" id={titleId}>
+        {title}
+      </h2>
+      <button
+        class="sheet-close"
+        type="button"
+        popovertarget={id}
+        popovertargetaction="hide"
+        aria-label="إغلاق"
+        title="إغلاق"
+      >
+        <svg class="sheet-close-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M18 6L6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+    <fieldset class="sheet-field" aria-labelledby={titleId}>
+      <slot />
+    </fieldset>
+  </div>
+  <button
+    class="sheet-scrim"
+    type="button"
+    popovertarget={id}
+    popovertargetaction="hide"
+    tabindex="-1"
+    aria-hidden="true"
+  ></button>
+</div>

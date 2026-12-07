@@ -1,4 +1,4 @@
-import { Array as Arr, type Option, Schema } from 'effect';
+import { Array as Arr, Option, Schema } from 'effect';
 
 export const StepKindSchema = Schema.Literals(['inhale', 'hold', 'exhale']);
 export type StepKind = typeof StepKindSchema.Type;
@@ -61,7 +61,35 @@ export const DEFAULT_TIMING: Timing = Schema.decodeSync(TimingSchema)({
 
 export const DEFAULT_MINUTES: Minutes = 10;
 
-export const DEFAULT_IS_SOUND_ON = true;
+export const SoundSchema = Schema.Literals([
+  'silence',
+  'softRing',
+  'rinBell',
+  'singingBowl',
+  'handpan',
+  'woodBlock',
+  'risingNotes',
+  'beatTaps',
+]);
+export type Sound = typeof SoundSchema.Type;
+export type Voice = Exclude<Sound, 'silence'>;
+
+export const SOUND_OPTIONS: Arr.NonEmptyReadonlyArray<Sound> = SoundSchema.literals;
+
+export const SOUND_NAMES: Readonly<Record<Sound, string>> = {
+  silence: 'صمت',
+  softRing: 'رنة',
+  rinBell: 'جرس',
+  singingBowl: 'وعاء',
+  handpan: 'بانة',
+  woodBlock: 'خشبة',
+  risingNotes: 'نغمة',
+  beatTaps: 'نقرة',
+};
+
+export const DEFAULT_SOUND: Sound = 'softRing';
+
+export const SOUND_TITLE = 'الصوت';
 
 export const stepsOf = (timing: Timing): Arr.NonEmptyReadonlyArray<Step> => {
   const [first, ...rest] = TIMING_INPUTS;
@@ -81,5 +109,14 @@ export const findBeats = (input: TimingInput, value: unknown): Option.Option<num
 
 export const findMinutes = (value: unknown): Option.Option<Minutes> =>
   Arr.findFirst(MINUTE_OPTIONS, (minutes) => String(minutes) === value);
+
+export const findSound = (value: unknown): Option.Option<Sound> =>
+  Arr.findFirst(SOUND_OPTIONS, (sound) => sound === value);
+
+export const voiceOf = (sound: Sound): Option.Option<Voice> =>
+  sound === 'silence' ? Option.none() : Option.some(sound);
+
+export const decodeSound = (saved: string): Sound =>
+  saved === 'off' ? 'silence' : Option.getOrElse(findSound(saved), () => DEFAULT_SOUND);
 
 export const decodeTiming = Schema.decodeUnknownOption(Schema.fromJsonString(TimingSchema));
