@@ -1,0 +1,8 @@
+Malath
+https://malath.raaqim.org
+
+The code is under the MIT license (see LICENSE).
+
+The font Playpen Sans Arabic is under the SIL Open Font License, version 1.1.
+It is not under the MIT license. The site serves it from the
+@fontsource-variable/playpen-sans-arabic package, unmodified.
